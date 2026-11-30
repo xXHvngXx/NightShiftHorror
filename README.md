@@ -24,5 +24,5 @@
 [**Điều khiển**](#-điều-khiển) •
 [**Diễn biến**](#-diễn-biến-một-đêm) •
 [**Công nghệ unity**](#-công-nghệ) •
-[**Cài đặt**](#-cài-đặt--chạy-game)
+[**Cài đặt trong console**](#-cài-đặt--chạy-game)
 </div>
