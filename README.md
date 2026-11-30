@@ -19,11 +19,10 @@
 
 <br/>
 
-[**Giới thiệu**](#-giới-thiệu) •
+[**Giới thiệu game trực ca đêm**](#-giới-thiệu) •
 [**Tính năng v1.7**](#-tính-năng-nổi-bật-v17) •
 [**Điều khiển**](#-điều-khiển) •
 [**Diễn biến**](#-diễn-biến-một-đêm) •
-[**Công nghệ**](#-công-nghệ) •
+[**Công nghệ unity**](#-công-nghệ) •
 [**Cài đặt**](#-cài-đặt--chạy-game)
-
 </div>
