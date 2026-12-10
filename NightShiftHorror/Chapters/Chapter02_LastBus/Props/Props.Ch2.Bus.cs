@@ -3,7 +3,7 @@ using Raylib_cs;
 
 partial class Props
 {
-    public static void DrawCh2BusInterior(float rearZ, bool lightsOn, float time, bool entityVisible, float entityZ)
+    public static void DrawCh2BusInterior(float rearZ, bool lightsOn, float time, bool linhSeated, bool entityVisible, float entityZ)
     {
         const float halfW = 1.26f;
         const float roofY = 2.32f;
@@ -35,7 +35,7 @@ partial class Props
             Raylib.DrawCube(new Vector3(-halfW, 1.42f, z), 0.09f, 0.86f, 0.10f, pillarCol);
             Raylib.DrawCube(new Vector3(halfW, 1.42f, z), 0.09f, 0.86f, 0.10f, pillarCol);
         }
-
+        
         // Vách đuôi xe buýt & kính hậu (lùi sâu khi kích hoạt ảo giác)
         Raylib.DrawCube(new Vector3(0f, 0.55f, rearZ), halfW * 2f, 1.10f, 0.10f, wallCol);
         Raylib.DrawCube(new Vector3(0f, 2.05f, rearZ), halfW * 2f, 0.54f, 0.10f, wallCol);
@@ -83,7 +83,10 @@ partial class Props
         // Bóng thực thể áo mưa đứng giữa lối đi (khi xuất hiện)
         if (entityVisible)
         {
-            DrawCh2RaincoatSilhouette(entityZ, time);
+            if (linhSeated)
+            {
+                DrawCh2PassengerLinh(time);
+            }
         }
     }
 
@@ -165,5 +168,18 @@ partial class Props
             (byte)(c.B * factor),
             c.A
         );
+    }
+
+    static void DrawCh2PassengerLinh(float time)
+    {
+        float sway = MathF.Sin(time * 2.1f) * 0.015f;
+        Vector3 seatPos = new(-0.78f, 0.45f, 1.03f);
+
+        // Áo khoác tối màu & ba lô đặt trên đùi
+        Raylib.DrawCube(seatPos + new Vector3(0f, 0.34f, 0f), 0.36f, 0.52f, 0.24f, new Color(54, 48, 62, 255));
+        Raylib.DrawCube(seatPos + new Vector3(0f, 0.24f, 0.20f), 0.28f, 0.30f, 0.18f, new Color(28, 32, 38, 255));
+        // Đầu hơi tựa nhẹ vào thành cửa sổ ngủ gật
+        Raylib.DrawSphere(seatPos + new Vector3(-0.08f + sway, 0.72f, 0.02f), 0.13f, new Color(175, 142, 122, 255));
+        Raylib.DrawSphere(seatPos + new Vector3(-0.09f + sway, 0.74f, -0.02f), 0.14f, new Color(22, 20, 24, 255));
     }
 }

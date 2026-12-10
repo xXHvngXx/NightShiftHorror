@@ -169,7 +169,8 @@ partial class Program
 
             bool shiftHeld = Raylib.IsKeyDown(KeyboardKey.LeftShift) || Raylib.IsKeyDown(KeyboardKey.RightShift);
 
-            if (activeChapter == 1 && gameScene != -2 && !gameEnded && !jumpscareActive && Raylib.IsKeyPressed(KeyboardKey.Escape))
+            bool ch2Ended = activeChapter == 2 && ch2Ending != Ch2Ending.None;
+            if (gameScene != -2 && !gameEnded && !ch2Ended && !jumpscareActive && Raylib.IsKeyPressed(KeyboardKey.Escape))
             {
                 TogglePauseMenu(!isPaused);
             }

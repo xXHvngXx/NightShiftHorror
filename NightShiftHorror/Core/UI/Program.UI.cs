@@ -210,9 +210,12 @@ partial class Program
                 Raylib.DisableCursor();
                 Raylib.GetMouseDelta();
             }
-            if (gameScene == 0 && cafeSubStep < 2) Raylib.ResumeSound(cafeAmbience);
-            if (gameScene == 1) Raylib.ResumeSound(motorbikeEngineSound);
-            if (gameScene == -1 || gameScene == 2) Raylib.ResumeSound(ambientHumSound);
+            if (activeChapter == 1)
+            {
+                if (gameScene == 0 && cafeSubStep < 2) Raylib.ResumeSound(cafeAmbience);
+                if (gameScene == 1) Raylib.ResumeSound(motorbikeEngineSound);
+                if (gameScene == -1 || gameScene == 2) Raylib.ResumeSound(ambientHumSound);
+            }
 
             Raylib.SetSoundPitch(voiceStaticSound, 1.15f);
             Raylib.PlaySound(voiceStaticSound);
@@ -233,7 +236,7 @@ partial class Program
 
         string[] menuItems =
         [
-            "TIẾP TỤC CA TRỰC",
+            activeChapter == 2 ? "TIẾP TỤC CHUYẾN XE" : "TIẾP TỤC CA TRỰC",
             "CHƠI LẠI TỪ ĐẦU",
             "VỀ MÀN HÌNH CHÍNH",
             "THOÁT GAME"
@@ -316,8 +319,15 @@ partial class Program
             else if (pauseSelection == 1)
             {
                 isPaused = false;
-                ResetGame();
-                Raylib.EnableCursor();
+                if (activeChapter == 2)
+                {
+                    StartChapter2FromHome();
+                }
+                else
+                {
+                    ResetGame();
+                    Raylib.EnableCursor();
+                }
                 return false;
             }
             else if (pauseSelection == 2)
@@ -353,38 +363,60 @@ partial class Program
 
         bool blink = MathF.Sin((float)Raylib.GetTime() * 4.5f) > 0f;
         Raylib.DrawCircle(panelX + 36, panelY + 34, 5.5f, blink ? new Color(235, 52, 52, 255) : new Color(110, 25, 25, 255));
-        DrawViText("PAUSED  //  THUẬN PHÁT 24H", panelX + 50, panelY + 25, 16, new Color(155, 162, 178, 230));
+        string headerTag = activeChapter == 2 ? "PAUSED  //  TUYẾN XE BUÝT 09" : "PAUSED  //  THUẬN PHÁT 24H";
+        DrawViText(headerTag, panelX + 50, panelY + 25, 16, new Color(155, 162, 178, 230));
 
-        string title = "TẠM DỪNG CA TRỰC";
+        string title = activeChapter == 2 ? "TẠM DỪNG CHUYẾN XE" : "TẠM DỪNG CA TRỰC";
         int titleW = (int)Raylib.MeasureTextEx(viFont, title, 30, 1.2f).X;
         DrawViText(title, panelX + (panelW - titleW) / 2, panelY + 54, 30, Color.RayWhite);
 
-        // Bảng trạng thái ca trực hiện tại
+        // Bảng trạng thái hiện tại
         Rectangle infoRect = new(btnX, panelY + 98, btnW, 96);
         Raylib.DrawRectangleRounded(infoRect, 0.08f, 8, new Color(26, 29, 38, 255));
         Raylib.DrawRectangleRoundedLinesEx(infoRect, 0.08f, 8, 1f, new Color(55, 60, 74, 200));
 
-        string sceneLabel = gameScene switch
+        if (activeChapter == 2)
         {
-            -1 => "17:15  •  Tin nhắn trên điện thoại",
-            0 => "17:40  •  Quán cà phê chiều thứ Sáu",
-            1 => "18:20  •  Trên đường tới cuối đường Số 9",
-            3 => "18:45  •  Trước cửa tiệm Thuận Phát 24H",
-            _ => $"{currentTime}  •  Cửa hàng tiện lợi Thuận Phát 24H"
-        };
-        DrawViText(sceneLabel, btnX + 16, panelY + 108, 17, new Color(234, 179, 8, 255));
+            var stop = ch2Stops[Math.Clamp(ch2StopIndex, 0, ch2Stops.Length - 1)];
+            string sceneLabel = $"{stop.TimeText}  •  {HT(stop.NameEn, stop.NameVi)}";
+            DrawViText(FitViTextSingleLine(sceneLabel, btnW - 32, 17), btnX + 16, panelY + 108, 17, new Color(234, 179, 8, 255));
 
-        string rawObjText = gameScene == 2 ? $"Mục tiêu: {currentObjective}" : "Chương 1: Ca Đêm Đường Số 9";
-        string objText = FitViTextSingleLine(rawObjText, btnW - 32, 16);
-        DrawViText(objText, btnX + 16, panelY + 134, 16, new Color(210, 215, 226, 235));
+            string objText = FitViTextSingleLine($"Mục tiêu: {GetCh2Objective()}", btnW - 32, 16);
+            DrawViText(objText, btnX + 16, panelY + 134, 16, new Color(210, 215, 226, 235));
 
-        string recStatus = recordingOn ? "BẬT" : "TẮT";
-        Color recColor = recordingOn ? new Color(74, 222, 128, 255) : new Color(248, 113, 113, 255);
-        DrawViText($"Ghi âm: {recStatus}", btnX + 16, panelY + 162, 16, recColor);
+            int breathPct = (int)MathF.Round((ch2Breath / Ch2MaxBreath) * 100f);
+            Color breathCol = breathPct <= 30 ? new Color(248, 113, 113, 255) : new Color(95, 210, 235, 255);
+            DrawViText($"Nhịp thở: {breathPct}%", btnX + 16, panelY + 162, 16, breathCol);
 
-        string clueStatus = $"Manh mối: {GetClueCount()}/5   •   Cửa chính: {(isDoorLocked ? "ĐÃ KHÓA" : "MỞ")}";
-        int clueW = (int)Raylib.MeasureTextEx(viFont, clueStatus, 16, 1f).X;
-        DrawViText(clueStatus, btnX + btnW - clueW - 16, panelY + 162, 16, new Color(165, 174, 192, 235));
+            string busState = ch2CurrentAct == Ch2Act.SurvivalTiming ? "ĐOẠN SƯƠNG MÙ" : "ĐANG DI CHUYỂN";
+            string rightStatus = $"Tập 2: Chuyến Xe Cuối   •   {busState}";
+            int rightW = (int)Raylib.MeasureTextEx(viFont, rightStatus, 16, 1f).X;
+            DrawViText(rightStatus, btnX + btnW - rightW - 16, panelY + 162, 16, new Color(165, 174, 192, 235));
+        }
+        else
+        {
+            string sceneLabel = gameScene switch
+            {
+                -1 => "17:15  •  Tin nhắn trên điện thoại",
+                0 => "17:40  •  Quán cà phê chiều thứ Sáu",
+                1 => "18:20  •  Trên đường tới cuối đường Số 9",
+                3 => "18:45  •  Trước cửa tiệm Thuận Phát 24H",
+                _ => $"{currentTime}  •  Cửa hàng tiện lợi Thuận Phát 24H"
+            };
+            DrawViText(sceneLabel, btnX + 16, panelY + 108, 17, new Color(234, 179, 8, 255));
+
+            string rawObjText = gameScene == 2 ? $"Mục tiêu: {currentObjective}" : "Chương 1: Ca Đêm Đường Số 9";
+            string objText = FitViTextSingleLine(rawObjText, btnW - 32, 16);
+            DrawViText(objText, btnX + 16, panelY + 134, 16, new Color(210, 215, 226, 235));
+
+            string recStatus = recordingOn ? "BẬT" : "TẮT";
+            Color recColor = recordingOn ? new Color(74, 222, 128, 255) : new Color(248, 113, 113, 255);
+            DrawViText($"Ghi âm: {recStatus}", btnX + 16, panelY + 162, 16, recColor);
+
+            string clueStatus = $"Manh mối: {GetClueCount()}/5   •   Cửa chính: {(isDoorLocked ? "ĐÃ KHÓA" : "MỞ")}";
+            int clueW = (int)Raylib.MeasureTextEx(viFont, clueStatus, 16, 1f).X;
+            DrawViText(clueStatus, btnX + btnW - clueW - 16, panelY + 162, 16, new Color(165, 174, 192, 235));
+        }
 
         for (int i = 0; i < menuItems.Length; i++)
         {
