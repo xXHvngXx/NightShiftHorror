@@ -44,6 +44,7 @@ partial class Program
     static int greetedCount = 0;
 
     static int gameScene = -2;
+    static int activeChapter = 1;
     static int cafeIndex = 0;
     static int cafeSubStep = 0;
     static bool isFadingOutCafe = false;
@@ -167,8 +168,9 @@ partial class Program
             }
 
             bool shiftHeld = Raylib.IsKeyDown(KeyboardKey.LeftShift) || Raylib.IsKeyDown(KeyboardKey.RightShift);
-           
-            if (gameScene != -2 && !gameEnded && !jumpscareActive && Raylib.IsKeyPressed(KeyboardKey.Escape))
+
+            bool ch2Ended = activeChapter == 2 && ch2Ending != Ch2Ending.None;
+            if (gameScene != -2 && !gameEnded && !ch2Ended && !jumpscareActive && Raylib.IsKeyPressed(KeyboardKey.Escape))
             {
                 TogglePauseMenu(!isPaused);
             }
@@ -179,11 +181,20 @@ partial class Program
                 continue;
             }
 
-            HandleEndingDevShortcuts();
+            if (activeChapter == 1)
+            {
+                HandleEndingDevShortcuts();
+            }
 
             if (gameScene == -2)
             {
                 if (DrawHomeScreen(dt)) break;
+                continue;
+            }
+
+            if (activeChapter == 2)
+            {
+                UpdateAndDrawChapter2(dt);
                 continue;
             }
 
@@ -225,7 +236,7 @@ partial class Program
         UnloadCustomModels();
         Raylib.CloseWindow();
     }
-    
+
     static unsafe void DisableIme()
     {
         NativeMethods.ImmAssociateContext((IntPtr)Raylib.GetWindowHandle(), IntPtr.Zero);
