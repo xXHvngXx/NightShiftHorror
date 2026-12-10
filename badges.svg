@@ -1,46 +1,96 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 42" width="980" height="42" role="img" aria-label="Tech Stack Badges">
-  <style>
-    .lbl { font-family: 'Courier New', Consolas, monospace; font-size: 12px; font-weight: 700; fill: #fda4af; letter-spacing: 1px; }
-    .val { font-family: 'Courier New', Consolas, monospace; font-size: 12px; font-weight: 800; fill: #ffe4e6; letter-spacing: 0.8px; }
-  </style>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 126" width="100%" height="100%">
+  <defs>
+    <linearGradient id="darkPlate" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0d1117" />
+      <stop offset="100%" stop-color="#040507" />
+    </linearGradient>
+
+    <linearGradient id="bloodDripGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#991b1b" />
+      <stop offset="100%" stop-color="#ef4444" />
+    </linearGradient>
+
+    <linearGradient id="crimsonSweep" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#ef4444" stop-opacity="0" />
+      <stop offset="50%" stop-color="#ef4444" stop-opacity="0.22" />
+      <stop offset="100%" stop-color="#ef4444" stop-opacity="0" />
+    </linearGradient>
+
+    <style>
+      .mono { font-family: 'Consolas', 'Courier New', monospace; }
+    </style>
+  </defs>
 
   
-  <g transform="translate(10, 5)">
-    <rect width="146" height="32" rx="4" fill="#1c040a" stroke="#7f1128" stroke-width="1.2" />
-    <path d="M52 0 H142 A4 4 0 0 1 146 4 V28 A4 4 0 0 1 142 32 H52 Z" fill="#4a0919" />
-    <text class="lbl" x="26" y="20" text-anchor="middle">C#</text>
-    <text class="val" x="99" y="20" text-anchor="middle">.NET 9.0</text>
+  
+  <g transform="translate(10, 8)">
+    <rect width="380" height="44" rx="6" fill="url(#darkPlate)" stroke="#27272a" stroke-width="1.3" />
+    <rect width="118" height="44" rx="6" fill="#18181b" />
+    <circle cx="16" cy="22" r="4" fill="#38bdf8">
+      <animate attributeName="opacity" values="1;0.2;1" dur="2.1s" repeatCount="indefinite" />
+    </circle>
+    <text x="28" y="26" class="mono" font-size="11.5" font-weight="700" fill="#7dd3fc" letter-spacing="1">ENGINE</text>
+    <text x="132" y="26" class="mono" font-size="12.5" font-weight="700" fill="#f8fafc">C# (.NET 9.0) • Raylib-cs</text>
+    
+    <path d="M 310 44 L 314 44 L 313 55 C 313 58, 311 58, 311 55 Z" fill="url(#bloodDripGrad)" />
   </g>
 
   
-  <g transform="translate(168, 5)">
-    <rect width="196" height="32" rx="4" fill="#1c040a" stroke="#9f1239" stroke-width="1.2" />
-    <path d="M84 0 H192 A4 4 0 0 1 196 4 V28 A4 4 0 0 1 192 32 H84 Z" fill="#6b0f26" />
-    <text class="lbl" x="42" y="20" text-anchor="middle">RAYLIB</text>
-    <text class="val" x="140" y="20" text-anchor="middle">8.1.0 3D</text>
+  <g transform="translate(410, 8)">
+    <rect width="380" height="44" rx="6" fill="#140709" stroke="#ef4444" stroke-opacity="0.75" stroke-width="1.4" />
+    <rect width="118" height="44" rx="6" fill="#26090d" />
+    <circle cx="16" cy="22" r="4.5" fill="#ef4444">
+      <animate attributeName="opacity" values="1;0.1;1" dur="0.95s" repeatCount="indefinite" />
+    </circle>
+    <text x="28" y="26" class="mono" font-size="11.5" font-weight="700" fill="#fca5a5" letter-spacing="1">RELEASE</text>
+    <text x="132" y="26" class="mono" font-size="12.5" font-weight="700" fill="#ffffff">Ch2V1.1 • v1.75 (3D GLB)</text>
+    
+    <path d="M 86 44 L 91 44 L 90 56 C 90 59, 87 59, 87 56 Z" fill="url(#bloodDripGrad)" />
+    <circle cx="88.5" cy="57" r="2.3" fill="#ef4444">
+      <animate attributeName="cy" values="56;82;56" dur="3.4s" repeatCount="indefinite" />
+      <animate attributeName="opacity" values="1;0" dur="3.4s" repeatCount="indefinite" />
+    </circle>
   </g>
 
   
-  <g transform="translate(376, 5)">
-    <rect width="164" height="32" rx="4" fill="#1c040a" stroke="#be123c" stroke-width="1.2" />
-    <path d="M88 0 H160 A4 4 0 0 1 164 4 V28 A4 4 0 0 1 160 32 H88 Z" fill="#881337" />
-    <text class="lbl" x="44" y="20" text-anchor="middle">RELEASE</text>
-    <text class="val" x="126" y="20" text-anchor="middle">v1.7</text>
+  <g transform="translate(810, 8)">
+    <rect width="380" height="44" rx="6" fill="url(#darkPlate)" stroke="#27272a" stroke-width="1.3" />
+    <rect width="118" height="44" rx="6" fill="#18181b" />
+    <circle cx="16" cy="22" r="4" fill="#ef4444">
+      <animate attributeName="opacity" values="0.2;1;0.2" dur="1.7s" repeatCount="indefinite" />
+    </circle>
+    <text x="28" y="26" class="mono" font-size="11.5" font-weight="700" fill="#f87171" letter-spacing="1">POST-FX</text>
+    <text x="132" y="26" class="mono" font-size="12.5" font-weight="700" fill="#f8fafc">VHS Glitch • CRT • Strobe</text>
   </g>
 
   
-  <g transform="translate(552, 5)">
-    <rect width="222" height="32" rx="4" fill="#1c040a" stroke="#9f1239" stroke-width="1.2" />
-    <path d="M74 0 H218 A4 4 0 0 1 222 4 V28 A4 4 0 0 1 218 32 H74 Z" fill="#590d22" />
-    <text class="lbl" x="37" y="20" text-anchor="middle">GENRE</text>
-    <text class="val" x="148" y="20" text-anchor="middle">PSYCH HORROR</text>
+  
+  <g transform="translate(10, 66)">
+    <rect width="380" height="44" rx="6" fill="url(#darkPlate)" stroke="#27272a" stroke-width="1.3" />
+    <rect width="118" height="44" rx="6" fill="#18181b" />
+    <text x="16" y="26" class="mono" font-size="11.5" font-weight="700" fill="#a1a1aa" letter-spacing="1">EPISODES</text>
+    <text x="132" y="26" class="mono" font-size="12.5" font-weight="700" fill="#e4e4e7">Hồi 1 (Store) &amp; Hồi 2 (Bus)</text>
   </g>
 
   
-  <g transform="translate(786, 5)">
-    <rect width="184" height="32" rx="4" fill="#1c040a" stroke="#7f1128" stroke-width="1.2" />
-    <path d="M74 0 H180 A4 4 0 0 1 184 4 V28 A4 4 0 0 1 180 32 H74 Z" fill="#3b0714" />
-    <text class="lbl" x="37" y="20" text-anchor="middle">VOICE</text>
-    <text class="val" x="129" y="20" text-anchor="middle">VIETNAMESE</text>
+  <g transform="translate(410, 66)">
+    <rect width="380" height="44" rx="6" fill="url(#darkPlate)" stroke="#27272a" stroke-width="1.3" />
+    <rect width="118" height="44" rx="6" fill="#18181b" />
+    <text x="16" y="26" class="mono" font-size="11.5" font-weight="700" fill="#a1a1aa" letter-spacing="1">ENDINGS</text>
+    <text x="132" y="26" class="mono" font-size="12.5" font-weight="700" fill="#e4e4e7">8 Branching Fates (5 + 3)</text>
+    <path d="M 245 44 L 249 44 L 248 54 C 248 57, 246 57, 246 54 Z" fill="url(#bloodDripGrad)" />
   </g>
+
+  
+  <g transform="translate(810, 66)">
+    <rect width="380" height="44" rx="6" fill="url(#darkPlate)" stroke="#27272a" stroke-width="1.3" />
+    <rect width="118" height="44" rx="6" fill="#18181b" />
+    <text x="16" y="26" class="mono" font-size="11.5" font-weight="700" fill="#a1a1aa" letter-spacing="1">AUTHORS</text>
+    <text x="132" y="26" class="mono" font-size="12.5" font-weight="700" fill="#e4e4e7">Minh Hưng &amp; Tiến Dũng</text>
+  </g>
+
+  
+  <rect x="-260" y="0" width="260" height="126" fill="url(#crimsonSweep)" pointer-events="none">
+    <animate attributeName="x" from="-260" to="1220" dur="3.8s" repeatCount="indefinite" />
+  </rect>
 </svg>
