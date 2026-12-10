@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="./banner.svg" alt="Ám Ảnh Đời Thường - Dread to Dwell" width="100%"/>
+<img src="./banner.svg?v=2" alt="Ám Ảnh Đời Thường - Dread to Dwell" width="100%"/>
 
 <br/>
 
@@ -10,7 +10,7 @@
 
 <br/>
 
-<img src="./badges.svg" alt="Engine, Release Ch2V1.1 & Credits" width="100%"/>
+<img src="./badges.svg?v=2" alt="Engine, Release Ch2V1.1 & Credits" width="100%"/>
 
 <br/><br/>
 
