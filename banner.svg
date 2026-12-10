@@ -1,148 +1,258 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 340" width="1280" height="340" role="img" aria-label="Ca Trực Đêm - Night Shift Horror">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 420" width="100%" height="100%">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#090104" />
-      <stop offset="0.55" stop-color="#26050e" />
-      <stop offset="1" stop-color="#4a0919" />
-    </linearGradient>
-    <radialGradient id="vig" cx="0.5" cy="0.5" r="0.75">
-      <stop offset="0.45" stop-color="#000" stop-opacity="0" />
-      <stop offset="1" stop-color="#000" stop-opacity="0.9" />
+    
+    <radialGradient id="abyssBg" cx="50%" cy="46%" r="70%">
+      <stop offset="0%" stop-color="#0b0f14" />
+      <stop offset="55%" stop-color="#040608" />
+      <stop offset="100%" stop-color="#010102" />
     </radialGradient>
-    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
-      <stop offset="0" stop-color="#e11d48" stop-opacity="0.55" />
-      <stop offset="1" stop-color="#e11d48" stop-opacity="0" />
+
+    
+    <radialGradient id="bloodAmbient" cx="50%" cy="42%" r="48%">
+      <stop offset="0%" stop-color="#dc2626" stop-opacity="0.16" />
+      <stop offset="60%" stop-color="#7f1d1d" stop-opacity="0.05" />
+      <stop offset="100%" stop-color="#010102" stop-opacity="0" />
     </radialGradient>
-    <linearGradient id="txt" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#ffe4e6" />
-      <stop offset="0.6" stop-color="#fda4af" />
-      <stop offset="1" stop-color="#be123c" />
+
+    
+    <linearGradient id="freshBlood" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#7f1d1d" />
+      <stop offset="45%" stop-color="#dc2626" />
+      <stop offset="85%" stop-color="#ef4444" />
+      <stop offset="100%" stop-color="#991b1b" />
     </linearGradient>
-    <linearGradient id="blood" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#7f1128" />
-      <stop offset="1" stop-color="#e11d48" />
+
+    
+    <linearGradient id="vhsStaticBar" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ef4444" stop-opacity="0" />
+      <stop offset="50%" stop-color="#ef4444" stop-opacity="0.14" />
+      <stop offset="100%" stop-color="#ef4444" stop-opacity="0" />
     </linearGradient>
-    <filter id="fog" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="28" /></filter>
-    <pattern id="scan" width="4" height="4" patternUnits="userSpaceOnUse">
-      <rect width="4" height="1.4" fill="#000" opacity="0.35" />
+
+    
+    <pattern id="crtScan" width="4" height="4" patternUnits="userSpaceOnUse">
+      <rect width="4" height="1.5" fill="#000000" fill-opacity="0.5" />
+      <rect y="1.5" width="4" height="2.5" fill="#ffffff" fill-opacity="0.012" />
     </pattern>
+
+    
+    <filter id="bloodSmear" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="2.2" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+
+    <filter id="crimsonGlow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="4.5" result="glow" />
+      <feMerge>
+        <feMergeNode in="glow" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+
+    <style>
+      .mono { font-family: 'Consolas', 'Courier New', monospace; }
+      .sans { font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif; }
+      .title-main { font-weight: 900; letter-spacing: 6px; }
+      .twitch { animation: violentTwitch 4.2s infinite; }
+      .ab-red { animation: splitRed 3.6s infinite; }
+      .ab-cyan { animation: splitCyan 3.6s infinite; }
+
+      @keyframes violentTwitch {
+        0%, 82%, 86%, 91%, 100% { transform: translate(0px, 0px) skewX(0deg); }
+        83% { transform: translate(-6px, 1px) skewX(-4deg); }
+        84% { transform: translate(5px, -1px) skewX(3deg); }
+        85% { transform: translate(-2px, 0px) skewX(0deg); }
+        92% { transform: translate(4px, 2px) skewX(5deg); }
+        93% { transform: translate(0px, 0px) skewX(0deg); }
+      }
+      @keyframes splitRed {
+        0%, 80%, 87%, 100% { transform: translate(0px, 0px); opacity: 0.55; }
+        82% { transform: translate(-7px, -1px); opacity: 0.95; }
+        84% { transform: translate(5px, 2px); opacity: 0.4; }
+      }
+      @keyframes splitCyan {
+        0%, 80%, 87%, 100% { transform: translate(0px, 0px); opacity: 0.45; }
+        82% { transform: translate(7px, 1px); opacity: 0.9; }
+        84% { transform: translate(-5px, -2px); opacity: 0.35; }
+      }
+    </style>
   </defs>
 
-  <style>
-    .title { font-family: Georgia, 'Times New Roman', serif; font-weight: 900; font-size: 92px; letter-spacing: 12px; text-anchor: middle; }
-    .sub   { font-family: 'Courier New', Consolas, monospace; font-weight: 700; font-size: 22px; letter-spacing: 9px; text-anchor: middle; fill: #fb7185; }
-    .tag   { font-family: 'Courier New', Consolas, monospace; font-size: 15px; letter-spacing: 4px; text-anchor: middle; fill: #9f1239; }
-
-    .main   { animation: flicker 6s infinite; }
-    .ghostA { fill: #ff2a52; opacity: 0; animation: glitchA 6s infinite; }
-    .ghostB { fill: #7dd3fc; opacity: 0; animation: glitchB 6s infinite; }
-
-    @keyframes flicker {
-      0%, 18%, 22%, 62%, 64%, 100% { opacity: 1; }
-      19% { opacity: 0.25; } 20% { opacity: 0.9; } 21% { opacity: 0.15; }
-      63% { opacity: 0.4; }
-      80% { opacity: 1; } 81% { opacity: 0.55; } 82% { opacity: 1; }
-    }
-    @keyframes glitchA {
-      0%, 88%, 100% { opacity: 0; transform: translate(0, 0); }
-      89% { opacity: .85; transform: translate(-7px, 1px); }
-      91% { opacity: .85; transform: translate(6px, -2px); }
-      93% { opacity: .7;  transform: translate(-3px, 2px); }
-      95% { opacity: 0; }
-    }
-    @keyframes glitchB {
-      0%, 88%, 100% { opacity: 0; transform: translate(0, 0); }
-      90% { opacity: .6; transform: translate(7px, -1px); }
-      92% { opacity: .6; transform: translate(-6px, 2px); }
-      94% { opacity: 0; }
-    }
-
-    .fog1 { animation: drift1 18s ease-in-out infinite alternate; }
-    .fog2 { animation: drift2 24s ease-in-out infinite alternate; }
-    .fog3 { animation: drift1 30s ease-in-out infinite alternate-reverse; }
-    @keyframes drift1 { from { transform: translateX(-120px); } to { transform: translateX(140px); } }
-    @keyframes drift2 { from { transform: translateX(150px); }  to { transform: translateX(-130px); } }
-
-    .scan { animation: scan 7s linear infinite; }
-    @keyframes scan { from { transform: translateY(-4px); } to { transform: translateY(0); } }
-
-    .pulse { animation: pulse 3.2s ease-in-out infinite; transform-origin: 640px 170px; }
-    @keyframes pulse { 0%, 100% { opacity: .55; transform: scale(1); } 50% { opacity: 1; transform: scale(1.12); } }
-
-    .eye { fill: #ff1744; transform-box: fill-box; transform-origin: center; animation: look 9s infinite; }
-    @keyframes look {
-      0%, 30% { opacity: 0; transform: scaleY(1); }
-      34%, 52% { opacity: 1; transform: scaleY(1); }
-      40% { transform: scaleY(0.05); }
-      42% { transform: scaleY(1); }
-      58%, 100% { opacity: 0; }
-    }
-
-    .tagblink { animation: tagblink 4s infinite; }
-    @keyframes tagblink { 0%, 100% { opacity: .9; } 47% { opacity: .9; } 48% { opacity: .1; } 50% { opacity: .9; } 70% { opacity: .35; } 72% { opacity: .9; } }
-  </style>
+  
+  <rect width="1280" height="420" rx="12" fill="url(#abyssBg)" />
+  <ellipse cx="640" cy="185" rx="540" ry="190" fill="url(#bloodAmbient)" />
 
   
-  <rect width="1280" height="340" fill="url(#bg)" />
-
-  
-  <g filter="url(#fog)">
-    <ellipse class="fog1" cx="320" cy="270" rx="360" ry="46" fill="#7f1128" opacity="0.45" />
-    <ellipse class="fog2" cx="900" cy="300" rx="420" ry="52" fill="#9f1239" opacity="0.32" />
-    <ellipse class="fog3" cx="640" cy="230" rx="300" ry="34" fill="#4a0919" opacity="0.55" />
+  <g transform="translate(155, 138) rotate(-14) scale(1.12)" fill="#991b1b" opacity="0.34" filter="url(#bloodSmear)">
+    <path d="M 18 32 C 12 45, 14 72, 26 84 C 38 94, 62 92, 72 78 C 80 65, 78 42, 68 30 C 55 24, 30 24, 18 32 Z" />
+    <path d="M 14 54 C 2 48, -8 36, -4 29 C 1 23, 12 34, 20 44 Z" />
+    <path d="M 22 28 C 19 8, 17 -12, 23 -14 C 28 -15, 30 6, 31 26 Z" />
+    <path d="M 36 25 C 35 0, 34 -22, 41 -23 C 47 -23, 46 0, 45 25 Z" />
+    <path d="M 50 26 C 52 3, 53 -18, 59 -17 C 65 -16, 62 5, 59 27 Z" />
+    <path d="M 63 31 C 67 12, 71 -4, 76 -2 C 81 0, 75 17, 70 34 Z" />
+    <path d="M 28 84 L 26 145 C 26 150, 31 150, 31 145 L 33 84 Z" fill="url(#freshBlood)" />
+    <path d="M 54 85 L 52 162 C 52 167, 57 167, 57 162 L 59 84 Z" fill="url(#freshBlood)" />
+    <animate attributeName="opacity" values="0.28;0.42;0.24;0.38;0.28" dur="5s" repeatCount="indefinite" />
   </g>
 
   
-  <ellipse class="pulse" cx="640" cy="170" rx="470" ry="120" fill="url(#glow)" />
+  <g fill="#b91c1c" opacity="0.58" filter="url(#bloodSmear)">
+    <circle cx="960" cy="88" r="11" />
+    <circle cx="982" cy="74" r="5" />
+    <circle cx="944" cy="108" r="4" />
+    <circle cx="1005" cy="96" r="7" />
+    <path d="M 960 95 L 959 168 C 959 173, 963 173, 963 168 L 962 95 Z" fill="url(#freshBlood)" />
+
+    <circle cx="290" cy="72" r="7" />
+    <circle cx="308" cy="64" r="3.5" />
+    <circle cx="1145" cy="245" r="9" />
+    <circle cx="1162" cy="232" r="4" />
+    <circle cx="1132" cy="262" r="5" />
+  </g>
 
   
-  <g>
-    <rect x="118" y="0" width="5" height="0" rx="2.5" fill="url(#blood)">
-      <animate attributeName="height" values="0;70;70;0" keyTimes="0;0.5;0.9;1" dur="7s" repeatCount="indefinite" />
-    </rect>
-    <circle cx="120.5" cy="0" r="6" fill="#e11d48">
-      <animate attributeName="cy" values="0;70;70;0" keyTimes="0;0.5;0.9;1" dur="7s" repeatCount="indefinite" />
+  <g fill="url(#freshBlood)">
+    <path d="M 0 0 L 1280 0 L 1280 8 Q 1120 18 980 6 Q 820 22 640 7 Q 450 20 280 6 Q 130 16 0 7 Z" opacity="0.92" />
+
+    <path d="M 92 4 L 98 4 L 96 68 C 96 74, 92 74, 92 68 Z" />
+    <circle cx="94" cy="70" r="3.5" fill="#ef4444">
+      <animate attributeName="cy" values="68;195;68" keyTimes="0;0.88;1" dur="4.2s" repeatCount="indefinite" />
+      <animate attributeName="opacity" values="1;0.9;0" keyTimes="0;0.82;1" dur="4.2s" repeatCount="indefinite" />
     </circle>
 
-    <rect x="402" y="0" width="4" height="0" rx="2" fill="url(#blood)">
-      <animate attributeName="height" values="0;110;110;0" keyTimes="0;0.55;0.92;1" dur="9s" begin="1.5s" repeatCount="indefinite" />
-    </rect>
-    <circle cx="404" cy="0" r="5" fill="#e11d48">
-      <animate attributeName="cy" values="0;110;110;0" keyTimes="0;0.55;0.92;1" dur="9s" begin="1.5s" repeatCount="indefinite" />
+    <path d="M 415 5 L 422 5 L 420 52 C 420 57, 416 57, 416 52 Z" />
+    <circle cx="418" cy="54" r="3.2" fill="#ef4444">
+      <animate attributeName="cy" values="52;240;52" keyTimes="0;0.9;1" dur="5.4s" begin="1.1s" repeatCount="indefinite" />
+      <animate attributeName="opacity" values="1;0.85;0" keyTimes="0;0.84;1" dur="5.4s" begin="1.1s" repeatCount="indefinite" />
     </circle>
 
-    <rect x="868" y="0" width="5" height="0" rx="2.5" fill="url(#blood)">
-      <animate attributeName="height" values="0;86;86;0" keyTimes="0;0.5;0.9;1" dur="8s" begin="3s" repeatCount="indefinite" />
-    </rect>
-    <circle cx="870.5" cy="0" r="6" fill="#e11d48">
-      <animate attributeName="cy" values="0;86;86;0" keyTimes="0;0.5;0.9;1" dur="8s" begin="3s" repeatCount="indefinite" />
+    <path d="M 852 4 L 860 4 L 858 76 C 858 82, 853 82, 853 76 Z" />
+    <circle cx="855.5" cy="78" r="3.8" fill="#ef4444">
+      <animate attributeName="cy" values="76;265;76" keyTimes="0;0.9;1" dur="4.8s" begin="0.4s" repeatCount="indefinite" />
+      <animate attributeName="opacity" values="1;0.9;0" keyTimes="0;0.85;1" dur="4.8s" begin="0.4s" repeatCount="indefinite" />
     </circle>
 
-    <rect x="1154" y="0" width="4" height="0" rx="2" fill="url(#blood)">
-      <animate attributeName="height" values="0;58;58;0" keyTimes="0;0.5;0.9;1" dur="6s" begin="0.8s" repeatCount="indefinite" />
-    </rect>
-    <circle cx="1156" cy="0" r="5" fill="#e11d48">
-      <animate attributeName="cy" values="0;58;58;0" keyTimes="0;0.5;0.9;1" dur="6s" begin="0.8s" repeatCount="indefinite" />
+    <path d="M 1188 4 L 1194 4 L 1192 58 C 1192 63, 1189 63, 1189 58 Z" />
+    <circle cx="1190.5" cy="60" r="3" fill="#ef4444">
+      <animate attributeName="cy" values="58;210;58" keyTimes="0;0.88;1" dur="3.9s" begin="1.8s" repeatCount="indefinite" />
+      <animate attributeName="opacity" values="1;0.9;0" keyTimes="0;0.82;1" dur="3.9s" begin="1.8s" repeatCount="indefinite" />
     </circle>
   </g>
 
   
-  <g>
-    <text class="title ghostB" x="640" y="188">CA TRỰC ĐÊM</text>
-    <text class="title ghostA" x="640" y="188">CA TRỰC ĐÊM</text>
-    <text class="title main" x="640" y="188" fill="url(#txt)">CA TRỰC ĐÊM</text>
+  <g transform="translate(1070, 158)" filter="url(#crimsonGlow)">
+    <ellipse cx="0" cy="0" rx="8" ry="3.4" fill="#ef4444">
+      <animate attributeName="opacity" values="0;0.95;0.2;1;0.95;0" keyTimes="0;0.15;0.18;0.22;0.78;1" dur="6s" repeatCount="indefinite" />
+    </ellipse>
+    <ellipse cx="26" cy="0" rx="8" ry="3.4" fill="#ef4444">
+      <animate attributeName="opacity" values="0;0.95;0.2;1;0.95;0" keyTimes="0;0.15;0.18;0.22;0.78;1" dur="6s" repeatCount="indefinite" />
+    </ellipse>
+    <circle cx="0" cy="0" r="1.6" fill="#000000" />
+    <circle cx="26" cy="0" r="1.6" fill="#000000" />
+    <text x="-38" y="24" class="mono" font-size="9.5" font-weight="700" fill="#ef4444" letter-spacing="1.5">
+      IT SEES YOU // 03:00
+      <animate attributeName="opacity" values="0;0.85;0;0.85;0" dur="3s" repeatCount="indefinite" />
+    </text>
   </g>
 
-  <text class="sub" x="640" y="238">NIGHT SHIFT HORROR  •  v1.7</text>
-  <text class="tag tagblink" x="640" y="274">00:00 — 05:00  ·  ĐƯỜNG SỐ 9  ·  ĐỪNG MỞ CỬA SAU 03:00</text>
-
   
-  <g>
-    <ellipse class="eye" cx="1110" cy="104" rx="9" ry="4.5" />
-    <ellipse class="eye" cx="1142" cy="104" rx="9" ry="4.5" />
+  <g stroke="#ef4444" stroke-opacity="0.55" stroke-width="2" fill="none">
+    <path d="M 28 54 L 28 26 L 64 26" />
+    <path d="M 1252 54 L 1252 26 L 1216 26" />
+    <path d="M 28 366 L 28 394 L 64 394" />
+    <path d="M 1252 366 L 1252 394 L 1216 394" />
+  </g>
+
+  <g transform="translate(46, 52)">
+    <circle cx="0" cy="-4" r="5.5" fill="#ef4444" filter="url(#crimsonGlow)">
+      <animate attributeName="opacity" values="1;0.1;1" dur="0.9s" repeatCount="indefinite" />
+    </circle>
+    <text x="15" y="0" class="mono" font-size="13" font-weight="700" fill="#f8fafc" letter-spacing="2">
+      REC ● VHS_CORRUPTED [TAPE_02]
+    </text>
+    <text x="920" y="0" class="mono" font-size="13" font-weight="700" fill="#ef4444" letter-spacing="1.5">
+      SIGNAL LOST • 03:00:00 AM
+    </text>
   </g>
 
   
-  <rect class="scan" width="1280" height="344" fill="url(#scan)" />
-  <rect width="1280" height="340" fill="url(#vig)" />
+  <g transform="translate(640, 178)">
+    <g class="twitch" text-anchor="middle">
+      <text x="0" y="-54" class="mono" font-size="13" font-weight="700" fill="#ef4444" letter-spacing="5">
+        DO NOT OPEN THE DOOR • DO NOT LOOK AWAY
+      </text>
+
+      
+      <g class="ab-red">
+        <text class="sans title-main" x="-4" y="0" font-size="58" fill="#ef4444">
+          ÁM ẢNH ĐỜI THƯỜNG
+        </text>
+      </g>
+      <g class="ab-cyan">
+        <text class="sans title-main" x="4" y="0" font-size="58" fill="#38bdf8">
+          ÁM ẢNH ĐỜI THƯỜNG
+        </text>
+      </g>
+
+      
+      <text class="sans title-main" x="0" y="0" font-size="58" fill="#f8fafc" filter="url(#crimsonGlow)">
+        ÁM ẢNH ĐỜI THƯỜNG
+      </text>
+
+      
+      <g fill="url(#freshBlood)">
+        <path d="M -292 6 L -287 6 L -288 38 C -288 42, -291 42, -291 38 Z" />
+        <path d="M -118 6 L -113 6 L -114 48 C -114 53, -117 53, -117 48 Z" />
+        <path d="M 74 6 L 79 6 L 78 34 C 78 38, 75 38, 75 34 Z" />
+        <path d="M 264 6 L 269 6 L 268 44 C 268 49, 265 49, 265 44 Z" />
+        <circle cx="-115.5" cy="50" r="2.8" fill="#ef4444">
+          <animate attributeName="cy" values="49;115;49" dur="3.5s" repeatCount="indefinite" />
+          <animate attributeName="opacity" values="1;0" dur="3.5s" repeatCount="indefinite" />
+        </circle>
+      </g>
+
+      <text x="0" y="36" class="mono" font-size="18" font-weight="700" fill="#cbd5e1" letter-spacing="9">
+        D R E A D   T O   D W E L L
+      </text>
+
+      <line x1="-290" y1="54" x2="290" y2="54" stroke="#ef4444" stroke-opacity="0.45" stroke-width="1.2" />
+    </g>
+  </g>
+
+  
+  <g transform="translate(130, 266)">
+    
+    <rect x="0" y="0" width="320" height="78" rx="6" fill="#090b0f" fill-opacity="0.9" stroke="#334155" stroke-width="1.2" />
+    <circle cx="18" cy="22" r="4" fill="#94a3b8" />
+    <text x="30" y="26" class="mono" font-size="12" font-weight="700" fill="#cbd5e1" letter-spacing="1.5">TAPE 01 • NIGHT SHIFT</text>
+    <text x="18" y="48" class="sans" font-size="15" font-weight="700" fill="#f8fafc">Hồi 1: Ca Trực Đêm</text>
+    <text x="18" y="66" class="mono" font-size="11" fill="#94a3b8">Cửa hàng 24H cuối đường Số 9 • 5 Endings</text>
+
+    
+    <rect x="350" y="0" width="320" height="78" rx="6" fill="#120709" fill-opacity="0.94" stroke="#ef4444" stroke-opacity="0.8" stroke-width="1.5" />
+    <circle cx="368" cy="22" r="4.5" fill="#ef4444">
+      <animate attributeName="opacity" values="1;0.15;1" dur="0.95s" repeatCount="indefinite" />
+    </circle>
+    <text x="380" y="26" class="mono" font-size="12" font-weight="700" fill="#f87171" letter-spacing="1.5">TAPE 02 • NEW Ch2V1.1</text>
+    <text x="368" y="48" class="sans" font-size="15" font-weight="700" fill="#ffffff">Hồi 2: Chuyến Xe Cuối</text>
+    <text x="368" y="66" class="mono" font-size="11" fill="#fca5a5">Tuyến buýt 09 • Scania 3D • 3 Endings</text>
+
+    
+    <rect x="700" y="0" width="320" height="78" rx="6" fill="#060709" fill-opacity="0.8" stroke="#1e293b" stroke-width="1.2" stroke-dasharray="4 3" />
+    <circle cx="718" cy="22" r="4" fill="#475569" />
+    <text x="730" y="26" class="mono" font-size="12" font-weight="700" fill="#64748b" letter-spacing="1.5">TAPE 03 • SEALED</text>
+    <text x="718" y="48" class="sans" font-size="15" font-weight="700" fill="#64748b">Hồi 3: Khu Trọ Vắng</text>
+    <text x="718" y="66" class="mono" font-size="11" fill="#475569">[BĂNG TỪ BỊ NIÊM PHONG]</text>
+  </g>
+
+  
+  <rect x="0" y="-60" width="1280" height="58" fill="url(#vhsStaticBar)">
+    <animate attributeName="y" from="-60" to="440" dur="4.4s" repeatCount="indefinite" />
+  </rect>
+
+  <rect width="1280" height="420" rx="12" fill="url(#crtScan)" pointer-events="none" />
+  <rect x="1" y="1" width="1278" height="418" rx="12" fill="none" stroke="#450a0a" stroke-width="2" />
 </svg>
