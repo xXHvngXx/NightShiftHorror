@@ -8,10 +8,6 @@ partial class Program
 	static float ch2BusSpeed = 14.5f;
 	static float ch2LookYaw = 0f;
 	static float ch2LookPitch = -0.04f;
-
-	static string ch2ActiveSpeaker = "";
-	static string ch2ActiveLine = "";
-	static float ch2SubtitleTimer = 0f;
 	static int ch2LastBeatIndex = -1;
 
 	static float ch2FlickerCooldown = 4.5f;
@@ -20,6 +16,11 @@ partial class Program
 
 	static void StartChapter2FromHome()
 	{
+		if (homeBgmLoaded && Raylib.IsMusicStreamPlaying(homeBgm))
+		{
+			Raylib.StopMusicStream(homeBgm);
+		}
+
 		activeChapter = 2;
 		ResetChapter2Story();
 		ch2Timer = 0f;
@@ -27,14 +28,21 @@ partial class Program
 		ch2BusSpeed = 14.5f;
 		ch2LookYaw = 0f;
 		ch2LookPitch = -0.04f;
-		ch2ActiveSpeaker = "";
-		ch2ActiveLine = "";
-		ch2SubtitleTimer = 0f;
 		ch2LastBeatIndex = -1;
 		ch2FlickerCooldown = 4.5f;
 		ch2FlickerDuration = 0f;
 		ch2FinalDepotTimer = 0f;
 		ch2EndingFade = 0f;
+
+		// Dọn sạch trạng thái hộp thoại của Chapter 1 trước khi vào xe buýt
+		StopDialogueVoice();
+		isTalking = false;
+		isTalkingToNpc = false;
+		dialogueStage = 0;
+		currentOptions = [];
+		selectedOption = 0;
+		subChoiceMode = "";
+
 		isPaused = false;
 		gameScene = 0;
 		Raylib.DisableCursor();
@@ -49,55 +57,79 @@ partial class Program
 			return;
 		}
 
-		
-
-		ch2Timer += dt;
+		// Tạm dừng đồng hồ kịch bản khi đang mở hộp thoại/chọn đáp án (giống Chapter 1)
+		if (!isTalking)
+		{
+			ch2Timer += dt;
+		}
 		ch2RoadScroll += ch2BusSpeed * dt;
 
-		// Cập nhật lời thoại tự động theo mốc thời gian
-		UpdateCh2NarrativeBeats(dt);
+		// Cập nhật chuỗi thoại & tương tác dùng chung hệ thống của Chapter 1
+		UpdateCh2NarrativeBeats();
+		if (isTalking)
+		{
+			HandleCh2DialogueUpdate(dt);
+		}
 
-		// Chuyển giao các chặng từ 22:45 -> 00:00
-		if (ch2CurrentAct == Ch2Act.Boarding && ch2Timer >= 18f)
+		// Tiến trình các trạm dừng đời thường (22:30 -> 23:30) và biến cố (23:30 -> 00:00)
+		if (ch2WorkerOnBus && ch2Timer >= 31.0f)
+		{
+			ch2WorkerOnBus = false; // 22:45: Anh công nhân xuống trạm Khu Công Nghiệp
+			ch2StopIndex = 1;
+		}
+
+		ch2LinhPhoneOn = ch2LinhOnBus && ch2Timer >= 32.0f && ch2Timer < 48.0f;
+
+		if (ch2AuntieOnBus && ch2Timer >= 54.0f)
+		{
+			ch2AuntieOnBus = false; // 22:58: Cô đi chợ xuống Ngã Tư Hàng Xanh
+			ch2StopIndex = 2;
+		}
+
+		if (ch2CurrentAct == Ch2Act.Boarding && ch2Timer >= 71.0f)
 		{
 			ch2CurrentAct = Ch2Act.CitySuburbs;
-			ch2StopIndex = 2;
-			ch2LinhOnBus = false; // Linh xuống trạm Cầu Bình Triệu
+			ch2StopIndex = 3;
+			ch2LinhOnBus = false; // 23:12: Linh xuống trạm Cầu Bình Triệu
 		}
-		else if (ch2CurrentAct == Ch2Act.CitySuburbs && ch2Timer >= 31f)
+		else if (ch2CurrentAct == Ch2Act.CitySuburbs && ch2Timer >= 89.0f)
 		{
 			ch2CurrentAct = Ch2Act.RaincoatGuest;
-			ch2StopIndex = 3;
+			ch2StopIndex = 4; // 23:30: Trạm Cầu Kênh Rạch Cũ
 			ch2RaincoatBoarded = true;
 			ch2EntityZ = -4.6f; // Ngồi ở băng ghế cuối sau lưng Tú
 		}
-		else if (ch2CurrentAct == Ch2Act.RaincoatGuest && ch2Timer >= 44.5f)
+		else if (ch2CurrentAct == Ch2Act.RaincoatGuest && ch2Timer >= 112.0f)
 		{
 			ch2CurrentAct = Ch2Act.IllusionShift;
-			ch2StopIndex = 5; // Trạm Không Tên // Km 09
+			ch2StopIndex = 6; // 00:00: Trạm Không Tên // KM 09
 			ch2LightsFlickerOff = true;
 			ch2FlickerDuration = 0.55f;
 		}
 
 		// Xử lý nhìn quanh & giữ chuột phải để ngoái đầu ra sau
-		bool wantsLookBack = Raylib.IsMouseButtonDown(MouseButton.Right);
+		bool wantsLookBack = !isTalking && Raylib.IsMouseButtonDown(MouseButton.Right);
 		ch2IsLookingBack = wantsLookBack && !ch2IsExhausted;
 		float baseYaw = ch2IsLookingBack ? MathF.PI : 0f;
 
 		Vector2 md = Raylib.GetMouseDelta();
-		ch2LookYaw = Math.Clamp(ch2LookYaw - md.X * 0.0022f, -1.15f, 1.15f);
-		ch2LookPitch = Math.Clamp(ch2LookPitch - md.Y * 0.0022f, -0.55f, 0.55f);
+		if (!isTalking)
+		{
+			ch2LookYaw = Math.Clamp(ch2LookYaw - md.X * 0.0022f, -1.15f, 1.15f);
+			ch2LookPitch = Math.Clamp(ch2LookPitch - md.Y * 0.0022f, -0.55f, 0.55f);
+		}
 
 		// Kích hoạt ảo giác kéo dãn hành lang ghế khi Tú ngoái đầu lại ở mốc 00:00
-		if (ch2CurrentAct == Ch2Act.IllusionShift && (ch2IsLookingBack || ch2Timer >= 56f))
+		if (ch2CurrentAct == Ch2Act.IllusionShift && (ch2IsLookingBack || ch2Timer >= 125.0f))
 		{
 			ch2CurrentAct = Ch2Act.SurvivalTiming;
 			ch2EntityZ = -31.5f; // Đẩy thực thể ra tít cuối hành lang ghế ảo giác
 			ch2BusSpeed = 19.5f; // Bác tài tăng tốc chạy nước rút qua đoạn sương mù
 		}
 
-		// Bấm Space để giật chuông xin xuống giữa đường vắng -> Bad Ending 2
-		if ((ch2CurrentAct == Ch2Act.RaincoatGuest || ch2CurrentAct == Ch2Act.IllusionShift || ch2CurrentAct == Ch2Act.SurvivalTiming)
+		// Bấm Space (khi không mở hộp thoại) để giật chuông xin xuống giữa đường vắng -> Bad Ending 2
+		if (!isTalking
+			&& (ch2CurrentAct == Ch2Act.RaincoatGuest || ch2CurrentAct == Ch2Act.IllusionShift || ch2CurrentAct == Ch2Act.SurvivalTiming)
 			&& Raylib.IsKeyPressed(KeyboardKey.Space))
 		{
 			ch2Ending = Ch2Ending.PanicJumpOff;
@@ -117,7 +149,11 @@ partial class Program
 		float bumpY = MathF.Sin(ch2Timer * 18f) * shakeAmp + MathF.Sin(ch2Timer * 7.5f) * (shakeAmp * 1.3f);
 		float bumpX = MathF.Cos(ch2Timer * 6.2f) * (shakeAmp * 0.7f);
 
-		Vector3 seatEyePos = new(0.76f + bumpX, 1.24f + bumpY, -3.15f);
+		bool usingGlbBus = homeBusModelLoaded && ch2CurrentBusRearZ > -6.5f;
+		float eyeFloorOffset = usingGlbBus ? Props.Ch2GlbCabinFloorY : 0f;
+		float baseEyeHeight = usingGlbBus ? 1.08f : 1.22f; //Chỉnh
+		float seatZ = usingGlbBus ? -2.85f : -3.15f;
+		Vector3 seatEyePos = new(0.68f + bumpX, baseEyeHeight + eyeFloorOffset + bumpY, seatZ);
 		float totalYaw = baseYaw + ch2LookYaw;
 
 		Vector3 forward = new(
@@ -144,7 +180,10 @@ partial class Program
 			time: ch2Timer,
 			linhSeated: ch2LinhOnBus,
 			entityVisible: ch2RaincoatBoarded,
-			entityZ: ch2EntityZ
+			entityZ: ch2EntityZ,
+			workerSeated: ch2WorkerOnBus,
+			auntieSeated: ch2AuntieOnBus,
+			linhPhoneOn: ch2LinhPhoneOn
 		);
 		Raylib.EndMode3D();
 
@@ -161,29 +200,145 @@ partial class Program
 
 		DrawCh2Hud();
 
+		// Dùng chung hộp thoại và banner thông báo của Chapter 1
+		if (isTalking)
+		{
+			DrawDialogueBox();
+		}
+		UpdateAndDrawTopNotificationBanner(dt);
+
 		Raylib.EndDrawing();
 	}
 
-	static void UpdateCh2NarrativeBeats(float dt)
+	static void UpdateCh2NarrativeBeats()
 	{
-		if (ch2SubtitleTimer > 0f)
-		{
-			ch2SubtitleTimer -= dt;
-		}
+		if (isTalking) return;
 
 		for (int i = ch2LastBeatIndex + 1; i < ch2NarrativeBeats.Length; i++)
 		{
 			if (ch2Timer >= ch2NarrativeBeats[i].TriggerTime)
 			{
 				ch2LastBeatIndex = i;
-				ch2ActiveSpeaker = HT(ch2NarrativeBeats[i].SpeakerEn, ch2NarrativeBeats[i].SpeakerVi);
-				ch2ActiveLine = HT(ch2NarrativeBeats[i].LineEn, ch2NarrativeBeats[i].LineVi);
-				ch2SubtitleTimer = 5.2f;
+				var beat = ch2NarrativeBeats[i];
+				string speaker = HT(beat.SpeakerEn, beat.SpeakerVi);
+				string line = HT(beat.LineEn, beat.LineVi);
 
-				if (i == 1) ch2StopIndex = 1; // Ngã Tư Hàng Xanh
-				if (i == 6) ch2StopIndex = 4; // Đường Ven Kênh - Km 09
+				// Cập nhật bảng điện tử sang Km 09 lúc 23:48
+				if (i == 10)
+				{
+					ch2StopIndex = 5;
+				}
+
+				// Tin nhắn của Mẹ hiện banner góc trên giống hệt tin nhắn Zalo ở Chapter 1
+				if (beat.IsBanner)
+				{
+					ShowTopNotificationBanner(
+						"Tin nhắn",
+						HT("Mom", "Mẹ"),
+						line,
+						new Color(34, 150, 84, 255),
+						5.2f
+					);
+					continue;
+				}
+
+				// Câu hỏi thăm của bác Ba (beat index 8) mở bảng lựa chọn chuẩn Chapter 1
+				if (i == 8 && !ch2DriverChoiceDone)
+				{
+					string[] options =
+					[
+						HT("\"I stayed late at campus finishing a project, sir.\"", "\"Dạ nay cháu ở lại trường làm đồ án nên về trễ bác.\""),
+						HT("\"Yeah, this stretch gets super quiet at night.\"", "\"Dạ, đoạn này khuya xuống vắng thiệt bác ha.\"")
+					];
+					StartDialogue(speaker, line, stage: 1, options: options, talkingToNpc: false, mode: "ch2_driver_chat");
+				}
+				else
+				{
+					StartDialogue(speaker, line, stage: 2, talkingToNpc: false);
+				}
+				break;
 			}
 		}
+	}
+
+	static void HandleCh2DialogueUpdate(float dt)
+	{
+		UpdateTypewriter(dt, GetSpeakerPitch(currentSpeaker));
+		bool textFinished = (int)visibleChars >= fullText.Length;
+
+		if (!textFinished)
+		{
+			if (Raylib.IsKeyPressed(KeyboardKey.Space) || Raylib.IsKeyPressed(KeyboardKey.F) || IsConfirmKeyPressed())
+			{
+				visibleChars = fullText.Length;
+			}
+			return;
+		}
+
+		if (dialogueStage == 1 && currentOptions.Length > 0)
+		{
+			if (Raylib.IsKeyPressed(KeyboardKey.Down) || Raylib.IsKeyPressed(KeyboardKey.S))
+			{
+				selectedOption = (selectedOption + 1) % currentOptions.Length;
+				Raylib.SetSoundPitch(voiceStaticSound, 1.3f);
+				Raylib.PlaySound(voiceStaticSound);
+			}
+			else if (Raylib.IsKeyPressed(KeyboardKey.Up) || Raylib.IsKeyPressed(KeyboardKey.W))
+			{
+				selectedOption = (selectedOption - 1 + currentOptions.Length) % currentOptions.Length;
+				Raylib.SetSoundPitch(voiceStaticSound, 1.3f);
+				Raylib.PlaySound(voiceStaticSound);
+			}
+			else if (Raylib.IsKeyPressed(KeyboardKey.One) || Raylib.IsKeyPressed(KeyboardKey.Kp1))
+			{
+				selectedOption = 0;
+				ResolveCh2DialogueChoice();
+			}
+			else if (Raylib.IsKeyPressed(KeyboardKey.Two) || Raylib.IsKeyPressed(KeyboardKey.Kp2))
+			{
+				selectedOption = Math.Min(1, currentOptions.Length - 1);
+				ResolveCh2DialogueChoice();
+			}
+			else if (IsConfirmKeyPressed())
+			{
+				ResolveCh2DialogueChoice();
+			}
+		}
+		else if (dialogueStage == 2 || currentOptions.Length == 0)
+		{
+			if (IsConfirmKeyPressed() || Raylib.IsKeyPressed(KeyboardKey.Space) || Raylib.IsKeyPressed(KeyboardKey.F))
+			{
+				isTalking = false;
+				StopDialogueVoice();
+				isTalkingToNpc = false;
+				dialogueStage = 0;
+				subChoiceMode = "";
+				Raylib.GetMouseDelta();
+			}
+		}
+	}
+
+	static void ResolveCh2DialogueChoice()
+	{
+		if (subChoiceMode == "ch2_driver_chat")
+		{
+			ch2DriverChoiceDone = true;
+			subChoiceMode = "";
+			string reply = selectedOption == 0
+				? HT("Haha, college project deadlines never sleep! Rest your eyes a bit, I'll wake you at the depot.",
+					 "Haha, chạy đồ án sinh viên hả cháu! Chợp mắt xíu đi, tới bến cuối bác kêu cho.")
+				: HT("Yeah, it gets dead quiet past the canal bridge. Hold tight, the fog's rolling in thick.",
+					 "Ừ, qua cầu kênh là vắng tanh à. Ngồi chắc nha cháu, đoạn sau sương xuống dày lắm.");
+
+			StartDialogue(HT("Uncle Ba (Driver)", "Bác Ba (Tài xế)"), reply, stage: 2, talkingToNpc: false);
+			return;
+		}
+
+		subChoiceMode = "";
+		isTalking = false;
+		StopDialogueVoice();
+		dialogueStage = 0;
+		Raylib.GetMouseDelta();
 	}
 
 	static void UpdateCh2SurvivalMechanic(float dt)
@@ -225,7 +380,7 @@ partial class Program
 			else
 			{
 				ch2Breath = MathF.Min(Ch2MaxBreath, ch2Breath + Ch2BreathRecoverRate * dt);
-				if (ch2IsExhausted && ch2Breath >= 35f)
+				if (ch2IsExhausted && ch2Breath >= 30f)
 				{
 					ch2IsExhausted = false;
 				}
@@ -250,7 +405,7 @@ partial class Program
 			if (ch2SurvivalTimer >= Ch2SurvivalDuration)
 			{
 				ch2CurrentAct = Ch2Act.FinalArrival;
-				ch2StopIndex = 6;
+				ch2StopIndex = 7;
 				ch2RaincoatBoarded = false;
 				ch2LightsFlickerOff = false;
 				ch2BusSpeed = 5.0f;
@@ -274,8 +429,8 @@ partial class Program
 		string stopTitle = HT(stop.NameEn, stop.NameVi);
 
 		// Khung bảng LED báo trạm & giờ góc trên bên trái
-		Raylib.DrawRectangle(24, 20, 470, 68, new Color(8, 10, 14, 195));
-		Raylib.DrawRectangleLines(24, 20, 470, 68, stop.IsGlitched ? new Color(220, 50, 50, 220) : new Color(90, 105, 125, 160));
+		Raylib.DrawRectangle(24, 20, 490, 68, new Color(8, 10, 14, 195));
+		Raylib.DrawRectangleLines(24, 20, 490, 68, stop.IsGlitched ? new Color(220, 50, 50, 220) : new Color(90, 105, 125, 160));
 
 		Color ledCol = stop.IsGlitched ? new Color(255, 65, 65, 255) : new Color(255, 165, 55, 255);
 		Raylib.DrawTextEx(viFont, $"{stop.TimeText}  •  {stopTitle}", new Vector2(38, 30), 20f, 1f, ledCol);
@@ -305,19 +460,6 @@ partial class Program
 			string bellHint = HT("[SPACE] Ring Stop Bell (Get Off Now)", "[SPACE] Bấm chuông dừng xe khẩn cấp");
 			float bw = Raylib.MeasureTextEx(viFont, bellHint, 17f, 1f).X;
 			Raylib.DrawTextEx(viFont, bellHint, new Vector2((ScreenWidth - bw) * 0.5f, by + 22f), 17f, 1f, new Color(170, 178, 190, 185));
-		}
-
-		// Hộp phụ đề lời thoại phía dưới màn hình
-		if (ch2SubtitleTimer > 0f && !string.IsNullOrEmpty(ch2ActiveLine))
-		{
-			float boxW = ScreenWidth * 0.64f;
-			float boxX = (ScreenWidth - boxW) * 0.5f;
-			float boxY = ScreenHeight - 92f;
-
-			Raylib.DrawRectangle((int)boxX, (int)boxY, (int)boxW, 68, new Color(6, 8, 12, 210));
-			Raylib.DrawRectangleLines((int)boxX, (int)boxY, (int)boxW, 68, new Color(110, 120, 140, 140));
-			Raylib.DrawTextEx(viFont, ch2ActiveSpeaker, new Vector2(boxX + 18f, boxY + 8f), 18f, 1f, new Color(255, 225, 95, 255));
-			Raylib.DrawTextEx(viFont, ch2ActiveLine, new Vector2(boxX + 18f, boxY + 34f), 20f, 1f, Color.RayWhite);
 		}
 	}
 }

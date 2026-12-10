@@ -11,6 +11,8 @@ partial class Program
     static float homePanAngle = 0f;
     static float homeSubMenuAnim = 0f;
     static float titleUnderlineProgress = 0f;
+    static float homeCh2RoadScroll = 0f;
+    static bool homeWasPreviewingCh2 = false;
     static readonly float[] menuHoverAnim = new float[5];
     static readonly float[] menuPressAnim = new float[5];
 
@@ -46,12 +48,23 @@ partial class Program
     static float creditsElapsed = 0f;
     static float creditsSkipHover = 0f;
 
+    internal static Model homeBusModel;
+    static bool homeBusModelAttempted = false;
+    internal static bool homeBusModelLoaded = false;
+    static float homeBusAutoScale = 1f;
+    static Vector3 homeBusCenterOffset = Vector3.Zero;
+
+    // Chỉnh góc này (0f, 90f, -90f, 180f) nếu đầu xe buýt bị quay ngang hoặc quay ngược
+    const float HomeBusYawOffsetDeg = 0f;
+
+
+
     record HomeCreditLine(string RoleEn, string RoleVi, string ValueEn, string ValueVi, int Kind);
 
     static readonly HomeCreditLine[] homeCreditsList =
     [
         new("", "", "DREAD TO DWELL", "ÁM ẢNH ĐỜI THƯỜNG", 0),
-        new("", "", "CHAPTER 1: NIGHT SHIFT", "TẬP 1: CA TRỰC ĐÊM", 1),
+        new("", "", "CHAPTER 1: NIGHT SHIFT", "CHƯƠNG 1: CA TRỰC ĐÊM", 1),
         new("", "", "", "", 3),
 
         new("CREATED & DIRECTED BY", "SÁNG TẠO & ĐẠO DIỄN", "Minh Hưng & Tiến Dũng", "Minh Hưng & Tiến Dũng", 2),
@@ -89,7 +102,7 @@ partial class Program
         new("OPEN-SOURCE COMMUNITY", "CỘNG ĐỒNG MÃ NGUỒN MỞ", "Raylib & .NET Contributors", "Các nhà phát triển Raylib & .NET", 2),
         new("PLAYERS", "NGƯỜI CHƠI", "Thank you for surviving the night shift.", "Cảm ơn bạn đã sống sót qua ca trực đêm.", 2),
         new("", "", "", "", 3),
-        new("", "", "TO BE CONTINUED IN CHAPTER 2...", "HẸN GẶP LẠI Ở TẬP 2...", 1)
+        new("", "", "TO BE CONTINUED IN CHAPTER 2...", "HẸN GẶP LẠI Ở CHƯƠNG 2...", 1)
     ];
 
     static byte AlphaByte(float value)
@@ -304,6 +317,7 @@ partial class Program
         homeSceneTarget = Raylib.LoadRenderTexture(ScreenWidth, ScreenHeight);
         Raylib.SetTextureFilter(homeSceneTarget.Texture, TextureFilter.Bilinear);
         homeTargetLoaded = true;
+        EnsureHomeBusModel(); 
     }
 
     static float SmoothStep01(float x)
@@ -666,6 +680,172 @@ partial class Program
 
     static bool autoBootJumpscareDone = false;
 
+    internal static void EnsureHomeBusModel()
+    {
+        if (homeBusModelAttempted) return;
+        homeBusModelAttempted = true;
+
+        string baseDir = AppContext.BaseDirectory;
+        string[] candidates =
+        [
+            Path.Combine(baseDir, "Assets", "Models", "Scania_Touring_2026_Sketchfab.glb"),
+            Path.Combine(baseDir, "Assets", "Models", "bus.glb"),
+            "Assets/Models/Scania_Touring_2026_Sketchfab.glb",
+            "Assets/Models/bus.glb"
+        ];
+
+        string foundPath = candidates.FirstOrDefault(File.Exists) ?? "";
+        if (string.IsNullOrEmpty(foundPath)) return;
+
+        homeBusModel = Raylib.LoadModel(foundPath);
+        if (homeBusModel.MeshCount <= 0) return;
+
+        BoundingBox box = Raylib.GetModelBoundingBox(homeBusModel);
+        Vector3 size = box.Max - box.Min;
+        float rawLength = MathF.Max(size.X, MathF.Max(size.Y, size.Z));
+        if (rawLength > 0.0001f)
+        {
+            homeBusAutoScale = 9.6f / rawLength;
+        }
+
+        Vector3 center = (box.Min + box.Max) * 0.5f;
+        homeBusCenterOffset = new Vector3(-center.X, -box.Min.Y, -center.Z);
+        homeBusModelLoaded = true;
+    }
+
+    internal static void DrawHomeBusGlb(float time, bool insideView = false)
+    {
+        if (!homeBusModelLoaded) return;
+
+        float bumpY = MathF.Sin(time * 16f) * 0.008f + MathF.Sin(time * 6.5f) * 0.010f;
+        float rollDeg = insideView ? 0f : MathF.Sin(time * 5.2f) * 0.35f;
+
+        if (insideView)
+        {
+            Rlgl.DisableBackfaceCulling();
+        }
+
+        Raylib.DrawModelEx(
+            homeBusModel,
+            new Vector3(
+                homeBusCenterOffset.X * homeBusAutoScale,
+                homeBusCenterOffset.Y * homeBusAutoScale + bumpY,
+                homeBusCenterOffset.Z * homeBusAutoScale - 0.45f
+            ),
+            Vector3.UnitY,
+            HomeBusYawOffsetDeg + rollDeg,
+            new Vector3(homeBusAutoScale, homeBusAutoScale, homeBusAutoScale),
+            Color.White
+        );
+
+        if (insideView)
+        {
+            Rlgl.EnableBackfaceCulling();
+        }
+    }
+
+    internal static void DrawHomeCh2WideRainAndHeadlights(float time, bool drawRain = true)
+    {
+        float flicker = 0.97f + 0.03f * MathF.Sin(time * 23f);
+
+        Raylib.BeginBlendMode(BlendMode.Additive);
+
+        // 1. HAI CỤM ĐÈN PHA TRƯỚC: Lõi chóa + 3 tầng tán xạ mềm dần (không còn mép nón cứng)
+        float[] sideX = [-0.94f, 0.94f];
+        for (int i = 0; i < 2; i++)
+        {
+            float sx = sideX[i];
+            Vector3 lensPos = new(sx, 0.60f, 4.24f);
+
+            // Tâm chóa đèn LED & quầng lóa sương nhẹ
+            Raylib.DrawSphere(lensPos, 0.08f, HC(255, 252, 238, 195f * flicker));
+            Raylib.DrawSphere(lensPos, 0.20f, HC(255, 240, 195, 36f * flicker));
+
+            // Tầng 1: Lõi sáng gần đầu xe (ngắn, dịu)
+            Raylib.DrawCylinderEx(
+                new Vector3(sx, 0.59f, 4.26f),
+                new Vector3(sx * 1.25f, 0.24f, 11.5f),
+                0.08f, 0.72f, 16,
+                HC(255, 246, 215, 22f * flicker)
+            );
+
+            // Tầng 2: Luồng chiếu tầm trung mở rộng
+            Raylib.DrawCylinderEx(
+                new Vector3(sx, 0.59f, 4.26f),
+                new Vector3(sx * 1.55f, 0.12f, 18.0f),
+                0.12f, 1.65f, 16,
+                HC(235, 242, 255, 11f * flicker)
+            );
+
+            // Tầng 3: Quầng sương pha loãng xa
+            Raylib.DrawCylinderEx(
+                new Vector3(sx, 0.59f, 4.26f),
+                new Vector3(sx * 1.90f, 0.05f, 24.5f),
+                0.18f, 2.85f, 16,
+                HC(200, 220, 255, 5f * flicker)
+            );
+
+            // Vệt phản quang trải mềm trên mặt đường ướt (nhiều lớp chồng mờ)
+            Raylib.DrawCylinderEx(
+                new Vector3(sx * 1.02f, -0.33f, 4.8f),
+                new Vector3(sx * 1.38f, -0.33f, 14.5f),
+                0.24f, 1.15f, 14,
+                HC(245, 245, 255, 16f * flicker)
+            );
+            Raylib.DrawCylinderEx(
+                new Vector3(sx * 1.15f, -0.33f, 10.0f),
+                new Vector3(sx * 1.75f, -0.33f, 22.5f),
+                0.75f, 2.10f, 14,
+                HC(215, 230, 255, 8f * flicker)
+            );
+        }
+
+        // 2. HAI CỤM ĐÈN HẬU ĐỎ PHÍA SAU: Dải LED mảnh ép sát mép đuôi xe + quầng mờ thấp
+        for (int i = 0; i < 2; i++)
+        {
+            float rx = sideX[i] * 1.01f; // ±0.95f sát mép thân đuôi Scania
+
+            // Dải LED đỏ mảnh dọc thân đuôi xe (bán kính nhỏ 0.032f để không bị cộm)
+            Raylib.DrawCylinderEx(
+                new Vector3(rx, 0.72f, -5.21f),
+                new Vector3(rx, 1.06f, -5.21f),
+                0.032f, 0.032f, 10,
+                HC(255, 32, 32, 195)
+            );
+
+            // Quầng hào quang đỏ cực dịu (alpha thấp để hòa vào nền tối)
+            Raylib.DrawSphere(new Vector3(rx, 0.89f, -5.22f), 0.18f, HC(255, 22, 22, 26));
+            Raylib.DrawSphere(new Vector3(rx, 0.89f, -5.22f), 0.38f, HC(220, 10, 15, 9));
+
+            // Ánh đỏ phản chiếu nhẹ xuống mặt đường nhựa ướt phía sau
+            Raylib.DrawCylinderEx(
+                new Vector3(rx, -0.33f, -5.25f),
+                new Vector3(rx * 1.12f, -0.33f, -7.6f),
+                0.18f, 0.75f, 12,
+                HC(255, 24, 24, 14)
+            );
+        }
+
+        Raylib.EndBlendMode();
+
+        if (!drawRain) return;
+
+        // 3. Màn mưa 3D phủ rộng toàn cảnh
+        Color rainCol = HC(185, 202, 228, 82);
+        for (int i = 0; i < 240; i++)
+        {
+            float rx = ((HomeHash(i, 17) % 2600) / 100f) - 13.0f;
+            float rz = ((HomeHash(i, 31) % 3000) / 100f) - 11.0f;
+            float phase = (HomeHash(i, 53) % 1000) / 1000f;
+            float fall = (time * 3.4f + phase) % 1.0f;
+            float ry = 8.5f * (1.0f - fall);
+
+            Vector3 p0 = new(rx, ry, rz);
+            Vector3 p1 = new(rx - 0.12f, ry - 0.58f, rz - 0.18f);
+            Raylib.DrawLine3D(p0, p1, rainCol);
+        }
+    }
+
     static bool DrawHomeScreen(float dt)
     {
         const bool BootStraightToJumpscare = false;
@@ -693,15 +873,6 @@ partial class Program
         float normMouseX = (mousePos.X / Math.Max(1f, W) - 0.5f) * 2f;
         float normMouseY = (mousePos.Y / Math.Max(1f, H) - 0.5f) * 2f;
         homePanAngle += (normMouseX - homePanAngle) * (1f - MathF.Exp(-4.5f * clampedDt));
-
-        camera.Position = new Vector3(
-            -1.2f + MathF.Sin(homeOrbitAngle) * 3.6f + homePanAngle * 0.45f,
-            2.35f + MathF.Sin(homeOrbitAngle * 0.65f) * 0.16f - normMouseY * 0.12f,
-            14.8f + MathF.Cos(homeOrbitAngle) * 0.8f
-        );
-        camera.Target = new Vector3(-1.8f + homePanAngle * 0.35f, 1.85f, 3.5f);
-        camera.Up = Vector3.UnitY;
-        camera.FovY = 48f;
 
         homeSubMenuAnim += (1f - homeSubMenuAnim) * (1f - MathF.Exp(-10f * clampedDt));
         homeLangOpenAnim += ((homeLangOpen ? 1f : 0f) - homeLangOpenAnim) * (1f - MathF.Exp(-14f * clampedDt));
@@ -835,9 +1006,9 @@ partial class Program
         ];
         (string Title, string Sub, bool Unlocked)[] chapters =
         [
-            (HT("Chapter 1", "Tập 1"), HT("Night Shift", "Ca Trực Đêm"), true),
-            (HT("Chapter 2", "Tập 2"), HT("The Last Bus", "Chuyến Xe Cuối"), true),
-            (HT("Chapter 3", "Tập 3"), HT("Empty Boarding House", "Khu Trọ Vắng"), false),
+            (HT("Chapter 1", "Hồi 1"), HT("Night Shift", "Ca Trực Đêm"), true),
+            (HT("Chapter 2", "Hồi 2"), HT("The Last Bus", "Chuyến Xe Cuối"), true),
+            (HT("Chapter 3", "Hồi 3"), HT("Empty Boarding House", "Khu Trọ Vắng"), false),
             (HT("Back", "Quay lại"), "", true)
         ];
 
@@ -1109,14 +1280,81 @@ partial class Program
             menuPressAnim[i] += (0f - menuPressAnim[i]) * pressRate;
         }
 
-        Raylib.BeginTextureMode(homeSceneTarget);
-        Raylib.ClearBackground(HC(8, 12, 30));
-        Raylib.BeginMode3D(camera);
-        Props.DrawStore(lit: true, doorLocked: false, time, "23:48", phoneRinging: false, daylight: 0f);
-        DrawStoreShelves(lit: true);
-        Props.DrawStoreGlass(doorLocked: false, daylight: 0f);
-        Raylib.EndMode3D();
-        Raylib.EndTextureMode();
+        // Chuyển đổi cảnh nền 3D theo phần đang được trỏ tới trên menu Chọn Phần
+        bool previewCh2 = (homeSubMenu == 1 && homeSelection == 1);
+        if (previewCh2 != homeWasPreviewingCh2)
+        {
+            homeWasPreviewingCh2 = previewCh2;
+            homeGlitchTimer = 0.16f;
+            homeGlitchTarget = homeRng.Next(0, 6);
+        }
+
+        if (previewCh2)
+        {
+            EnsureHomeBusModel();
+
+            homeCh2RoadScroll += 16.5f * clampedDt;
+            float busBumpY = MathF.Sin(time * 16f) * 0.008f + MathF.Sin(time * 6.5f) * 0.010f;
+
+            // Góc máy toàn cảnh đặt chếch xa bên lề đường tối, bao quát trọn chiếc xe buýt chạy dưới mưa
+            camera.Position = new Vector3(
+                8.6f + MathF.Sin(homeOrbitAngle * 0.55f) * 1.35f + homePanAngle * 0.85f,
+                3.25f + busBumpY - normMouseY * 0.25f,
+                11.2f + MathF.Cos(homeOrbitAngle * 0.55f) * 1.55f
+            );
+            // Tâm nhìn hơi lệch nhẹ để thân xe nằm gọn ở khoảng giữa màn hình, không bị chữ đè
+            camera.Target = new Vector3(0.55f + homePanAngle * 0.35f, 1.35f, -0.45f);
+            camera.Up = Vector3.UnitY;
+            camera.FovY = 46f;
+
+            Raylib.BeginTextureMode(homeSceneTarget);
+            Raylib.ClearBackground(HC(3, 5, 9));
+            Raylib.BeginMode3D(camera);
+            Props.DrawCh2NightEnvironment(homeCh2RoadScroll, time, cityArea: false);
+
+            if (homeBusModelLoaded)
+            {
+                DrawHomeBusGlb(time);
+            }
+            else
+            {
+                Props.DrawCh2BusInterior(
+                    rearZ: -5.2f,
+                    lightsOn: true,
+                    time: time,
+                    linhSeated: true,
+                    entityVisible: false,
+                    entityZ: -4.6f,
+                    workerSeated: true,
+                    auntieSeated: true,
+                    linhPhoneOn: true
+                );
+            }
+
+            DrawHomeCh2WideRainAndHeadlights(time);
+            Raylib.EndMode3D();
+            Raylib.EndTextureMode();
+        }
+        else
+        {
+            camera.Position = new Vector3(
+                -1.2f + MathF.Sin(homeOrbitAngle) * 3.6f + homePanAngle * 0.45f,
+                2.35f + MathF.Sin(homeOrbitAngle * 0.65f) * 0.16f - normMouseY * 0.12f,
+                14.8f + MathF.Cos(homeOrbitAngle) * 0.8f
+            );
+            camera.Target = new Vector3(-1.8f + homePanAngle * 0.35f, 1.85f, 3.5f);
+            camera.Up = Vector3.UnitY;
+            camera.FovY = 48f;
+
+            Raylib.BeginTextureMode(homeSceneTarget);
+            Raylib.ClearBackground(HC(8, 12, 30));
+            Raylib.BeginMode3D(camera);
+            Props.DrawStore(lit: true, doorLocked: false, time, "23:48", phoneRinging: false, daylight: 0f);
+            DrawStoreShelves(lit: true);
+            Props.DrawStoreGlass(doorLocked: false, daylight: 0f);
+            Raylib.EndMode3D();
+            Raylib.EndTextureMode();
+        }
 
         Raylib.BeginDrawing();
         Raylib.ClearBackground(Color.Black);
@@ -1137,10 +1375,11 @@ partial class Program
         {
             float flick = 0.94f + 0.06f * MathF.Sin(time * 31f);
             Color white = HC(255, 255, 255, 245 * homeUiAlpha);
-            Color pink = HC(255, 52, 128, 255 * homeUiAlpha * flick);
+            Color titleCol = HC(255, 35, 45, 255 * homeUiAlpha * flick);
+            Color titleGlowCol = HC(255, 35, 45, 34 * homeUiAlpha);
             Color yellow = HC(255, 238, 64, 255 * homeUiAlpha);
 
-            DrawVhsText(homeHeadingFont, HT("AN EPISODIC HORROR", "KINH DỊ NHIỀU TẬP"),
+            DrawVhsText(homeHeadingFont, HT("AN EPISODIC HORROR", "KINH DỊ NHIỀU CHƯƠNG"),
                 titleX + 2f, titleY - 15f, 17f, 1.2f, white, 1.4f);
 
             for (int k = 0; k < 4; k++)
@@ -1148,11 +1387,13 @@ partial class Program
                 float gx = (k == 0 ? -3.5f : (k == 1 ? 3.5f : 0f));
                 float gy = (k == 2 ? -3.5f : (k == 3 ? 3.5f : 0f));
                 Raylib.DrawTextEx(homeTitleFont, mainTitle, new Vector2(titleX + gx, titleY + gy), titleSize, titleSpacing,
-                    HC(255, 52, 128, 30 * homeUiAlpha));
+                    titleGlowCol);
             }
-            DrawVhsText(homeTitleFont, mainTitle, titleX, titleY, titleSize, titleSpacing, pink, 2.6f, HomeGlitchFor(0), gseed);
+            DrawVhsText(homeTitleFont, mainTitle, titleX, titleY, titleSize, titleSpacing, titleCol, 2.6f, HomeGlitchFor(0), gseed);
 
-            string subTitle = HT("NIGHT SHIFT", "CA TRỰC ĐÊM");
+            string subTitle = previewCh2
+                ? HT("THE LAST BUS", "CHUYẾN XE CUỐI")
+                : HT("NIGHT SHIFT", "CA TRỰC ĐÊM");
             float subSize = titleSize * 0.40f;
             const float subSpacing = 1.0f;
             float subW = Raylib.MeasureTextEx(homeHeadingFont, subTitle, subSize, subSpacing).X;
@@ -1161,12 +1402,24 @@ partial class Program
 
             DrawVhsText(homeBodyFont, HomeVersion, titleX + 2f, H * 0.775f, 17f, 0.8f, HC(235, 238, 245, 215 * homeUiAlpha), 1.2f);
 
-            DrawVhsText(homeBodyFont,
-                HT("A night shift at the store at the end of Street 9.", "Một ca trực đêm tại cửa hàng cuối đường Số 9."),
-                titleX + 2f, H - 82f, 16f, 0.6f, HC(205, 212, 224, 175 * homeUiAlpha), 1.0f);
-            DrawVhsText(homeBodyFont,
-                HT("Do not open the door after 3:00 AM.", "Đừng mở cửa sau 03:00 sáng."),
-                titleX + 2f, H - 58f, 17f, 0.6f, HC(245, 246, 250, 225 * homeUiAlpha), 1.0f);
+            if (previewCh2)
+            {
+                DrawVhsText(homeBodyFont,
+                    HT("The final Route 09 bus through the midnight rain.", "Chuyến xe buýt số 09 cuối cùng xuyên màn mưa đêm."),
+                    titleX + 2f, H - 82f, 16f, 0.6f, HC(205, 212, 224, 175 * homeUiAlpha), 1.0f);
+                DrawVhsText(homeBodyFont,
+                    HT("Do not look away when the aisle stretches.", "Đừng rời mắt khi lối đi phía sau kéo dài."),
+                    titleX + 2f, H - 58f, 17f, 0.6f, HC(245, 246, 250, 225 * homeUiAlpha), 1.0f);
+            }
+            else
+            {
+                DrawVhsText(homeBodyFont,
+                    HT("A night shift at the store at the end of Street 9.", "Một ca trực đêm tại cửa hàng cuối đường Số 9."),
+                    titleX + 2f, H - 82f, 16f, 0.6f, HC(205, 212, 224, 175 * homeUiAlpha), 1.0f);
+                DrawVhsText(homeBodyFont,
+                    HT("Do not open the door after 3:00 AM.", "Đừng mở cửa sau 03:00 sáng."),
+                    titleX + 2f, H - 58f, 17f, 0.6f, HC(245, 246, 250, 225 * homeUiAlpha), 1.0f);
+            }
 
             float panelSlide = (1f - EaseOutCubic(homeSubMenuAnim)) * 22f;
             float panelAlpha = SmoothStep01(homeSubMenuAnim) * homeUiAlpha;
@@ -1181,7 +1434,7 @@ partial class Program
             }
             else if (homeSubMenu == 1)
             {
-                DrawVhsText(homeHeadingFont, HT("SELECT EPISODE", "CHỌN TẬP"), menuTextX + panelSlide, menuY0 - 52f, 16f, 2.4f,
+                DrawVhsText(homeHeadingFont, HT("SELECT EPISODE", "CHỌN PHẦN"), menuTextX + panelSlide, menuY0 - 52f, 16f, 2.4f,
                     HC(255, 238, 64, 240 * panelAlpha), 1.4f);
 
                 for (int i = 0; i < chapters.Length; i++)
@@ -1285,6 +1538,7 @@ partial class Program
         draggingSlider = -1;
         creditsClosing = false;
         creditsBlend = 0f;
+        homeWasPreviewingCh2 = false;
         if (homeBgmLoaded)
         {
             Raylib.PlayMusicStream(homeBgm);

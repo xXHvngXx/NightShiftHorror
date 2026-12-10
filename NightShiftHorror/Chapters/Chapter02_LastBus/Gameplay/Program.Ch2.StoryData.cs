@@ -5,8 +5,8 @@ partial class Program
 {
     enum Ch2Act
     {
-        Boarding = 0,       // 22:45 - Lên xe tại trạm trung tâm, nhắn tin báo về nhà
-        CitySuburbs = 1,    // 23:10 - Rời phố sáng, Linh xuống trạm
+        Boarding = 0,       // 22:30 - Rời bến trung tâm, xe còn đông khách đời thường
+        CitySuburbs = 1,    // 23:12 - Linh xuống trạm, trên xe chỉ còn bác Ba và Tú trò chuyện
         RaincoatGuest = 2,  // 23:30 - Vị khách áo mưa lên ở trạm cầu kênh tối om
         IllusionShift = 3,  // 00:00 - Ngoái lại thấy khoang xe kéo dãn sâu hun hút
         SurvivalTiming = 4, // 00:01 - Giai đoạn Red Light / Green Light + căn nhịp thở
@@ -22,65 +22,99 @@ partial class Program
     }
 
     record Ch2BusStop(string NameVi, string NameEn, string TimeText, bool IsGlitched);
-    record Ch2StoryBeat(Ch2Act Act, float TriggerTime, string SpeakerVi, string SpeakerEn, string LineVi, string LineEn);
+    record Ch2StoryBeat(
+        Ch2Act Act,
+        float TriggerTime,
+        string SpeakerVi,
+        string SpeakerEn,
+        string LineVi,
+        string LineEn,
+        bool IsBanner = false
+    );
 
     static readonly Ch2BusStop[] ch2Stops =
     [
-        new("TRẠM TRUNG TÂM - BẾN THÀNH", "CENTRAL STATION - BEN THANH", "22:45", false),
+        new("TRẠM TRUNG TÂM - BẾN THÀNH", "CENTRAL STATION - BEN THANH", "22:30", false),
+        new("TRẠM KHU CÔNG NGHIỆP", "INDUSTRIAL PARK STOP", "22:45", false),
         new("NGÃ TƯ HÀNG XANH", "HANG XANH INTERSECTION", "22:58", false),
-        new("CẦU BÌNH TRIỆU - QUỐC LỘ 13", "BINH TRIEU BRIDGE - HWY 13", "23:10", false),
+        new("CẦU BÌNH TRIỆU - QUỐC LỘ 13", "BINH TRIEU BRIDGE - HWY 13", "23:12", false),
         new("CẦU KÊNH RẠCH CŨ (TRẠM TỐI)", "OLD CANAL BRIDGE (DARK STOP)", "23:30", false),
         new("ĐƯỜNG VEN KÊNH - KM 09", "CANAL ROAD - KM 09", "23:48", false),
         new("TRẠM KHÔNG TÊN // KM 09", "UNKNOWN STOP // KM 09", "00:00", true),
         new("BẾN XE NGOẠI Ô (CUỐI TUYẾN)", "SUBURBAN DEPOT (TERMINUS)", "00:15", false)
     ];
 
-    // Chuỗi lời thoại & diễn biến tự động theo nhịp thời gian trước 00:00
+    // Chuỗi lời thoại đời thường & diễn biến được giãn nhịp tự nhiên trước 00:00
     static readonly Ch2StoryBeat[] ch2NarrativeBeats =
     [
-        new(Ch2Act.Boarding, 1.5f, "Tú", "Tu",
+        // 22:30 - 22:45: Khởi hành từ bến trung tâm
+        new(Ch2Act.Boarding, 2.5f, "Tú", "Tu",
             "Mưa dầm từ chiều tới giờ, xe lại cán đinh ngay đoạn không còn tiệm nào mở...",
             "Been drizzling since afternoon, and my tire blew out with every repair shop closed..."),
-        new(Ch2Act.Boarding, 6.5f, "Tú", "Tu",
-            "May mà gửi kịp ở bãi bệnh viện rồi bắt được chuyến 09 cuối. Pin còn đúng 14%.",
-            "Lucky I parked at the hospital lot and caught the last Route 09 bus. Battery's down to 14%."),
-        new(Ch2Act.Boarding, 12.0f, "Tin nhắn • Mẹ", "SMS • Mom",
-            "\"Mưa gió đi cẩn thận, tới đầu hẻm nhắn mẹ ra mở cổng nha.\"",
-            "\"Be careful in the rain, text me when you reach the alley so I can unlock the gate.\""),
+        new(Ch2Act.Boarding, 11.0f, "Tin nhắn • Mẹ", "SMS • Mom",
+            "Mưa gió đi cẩn thận, tới đầu hẻm nhắn mẹ ra mở cổng nha.",
+            "Be careful in the rain, text me when you reach the alley so I can unlock the gate.",
+            IsBanner: true),
+        new(Ch2Act.Boarding, 18.0f, "Cô đi chợ", "Market Auntie",
+            "Trời trở gió lạnh ghê, mai chắc mưa lớn tới sáng luôn quá...",
+            "This wind turned freezing cold, looks like it'll pour right through morning..."),
+        new(Ch2Act.Boarding, 27.0f, "Anh công nhân", "Factory Worker",
+            "Cho con xuống trạm Khu Công Nghiệp này bác tài ơi! Chúc bác chạy bình an.",
+            "Let me off at the Industrial Park stop, driver! Have a safe shift."),
 
-        new(Ch2Act.CitySuburbs, 19.0f, "Bác Ba (Tài xế)", "Uncle Ba (Driver)",
-            "Còn mình cháu về tới bến cuối hả? Ngồi chắc tay nha, đoạn ven kênh tối nay sương dày lắm.",
-            "Just you left heading to the last stop? Hold tight, the fog along the canal road is thick tonight."),
-        new(Ch2Act.CitySuburbs, 25.0f, "Tú", "Tu",
-            "Dạ, cháu xuống ngay trạm cuối bến xe ạ.",
-            "Yes sir, I'm getting off right at the final depot."),
+        // 22:45 - 23:12: Qua khu phố sáng đèn, hành khách thưa dần
+        new(Ch2Act.Boarding, 38.0f, "Tú", "Tu",
+            "(Tiếng radio đầu xe phát nhỏ bài nhạc vàng cũ, cô bạn ghế trên vẫn cúi bấm điện thoại...)",
+            "(An old ballad crackles softly from the front radio while the girl ahead checks her phone...)"),
+        new(Ch2Act.Boarding, 50.0f, "Bác Ba (Tài xế)", "Uncle Ba (Driver)",
+            "Tới Ngã Tư Hàng Xanh rồi nha chị Hai, coi chừng trơn trượt bậc lên xuống.",
+            "Hang Xanh Intersection here, ma'am—watch your step on the wet stairs."),
+        new(Ch2Act.Boarding, 63.0f, "Bác Ba (Tài xế)", "Uncle Ba (Driver)",
+            "Cầu Bình Triệu rồi cháu gái ơi! Ngủ quên là qua tới bến cuối luôn đó.",
+            "Binh Trieu Bridge, miss! Sleep past this and you're riding all the way to the depot."),
+        new(Ch2Act.Boarding, 67.0f, "Linh", "Linh",
+            "Dạ dạ con xuống liền! Con cảm ơn bác nhiều ạ!",
+            "Oh—getting off right now! Thank you so much, sir!"),
 
-        new(Ch2Act.RaincoatGuest, 32.0f, "Tú", "Tu",
+        // 23:12 - 23:30: Chỉ còn hai chú cháu trên xe (có chọn hội thoại giống Chapter 1)
+        new(Ch2Act.CitySuburbs, 75.0f, "Bác Ba (Tài xế)", "Uncle Ba (Driver)",
+            "Chuyến cuối nay vắng quá ha cháu. Giờ này mới đi học hay đi làm về mà trễ vậy?",
+            "Awfully quiet last bus tonight. Just getting off school or a late shift?"),
+
+        // 23:30 - 00:00: Biến cố tại trạm cầu kênh tối
+        new(Ch2Act.RaincoatGuest, 92.0f, "Tú", "Tu",
             "Ủa... trạm cầu kênh này tối thui có ai đứng đâu mà bác tài lại mở cửa vậy?",
             "Huh... this canal stop is pitch black with nobody waiting. Why did the driver open the door?"),
-        new(Ch2Act.RaincoatGuest, 38.0f, "Tú", "Tu",
+        new(Ch2Act.RaincoatGuest, 103.0f, "Tú", "Tu",
             "(Tiếng nước từ chiếc áo mưa xanh đen nhỏ xuống sàn sau lưng: tỏng... tỏng... tỏng...)",
             "(Water from the dark raincoat drips onto the floor right behind you: drip... drip... drip...)"),
 
-        new(Ch2Act.IllusionShift, 45.0f, "Tú", "Tu",
+        new(Ch2Act.IllusionShift, 114.0f, "Tú", "Tu",
             "Đài FM tắt rồi... Sao tự nhiên im re vậy? Mùi bùn kênh ở đâu nồng nặc ngay sau gáy...",
             "The radio cut out... Why did it go dead silent? That smell of canal mud is right behind my neck...")
     ];
 
-    // Tham số không gian & cơ chế sinh tồn Tập 2
+    // Tham số không gian & cơ chế sinh tồn Tập 2 (đã cân bằng lại nhịp thở)
     const float Ch2NormalBusRearZ = -5.2f;     // Chiều dài khoang sau bình thường
     const float Ch2IllusionBusRearZ = -34.0f;  // Chiều dài khi bẻ gãy không gian (15+ hàng ghế)
     const float Ch2MaxBreath = 100f;           // Thanh nhịp thở / giữ bình tĩnh khi quay đầu
-    const float Ch2BreathDrainRate = 26f;      // Tốc độ hụt hơi mỗi giây khi ngoái nhìn ra sau
-    const float Ch2BreathRecoverRate = 18f;    // Tốc độ hồi nhịp thở khi quay mặt về trước
+    const float Ch2BreathDrainRate = 13.0f;    // Tốc độ hụt hơi mỗi giây khi ngoái nhìn ra sau (giảm một nửa)
+    const float Ch2BreathRecoverRate = 24.0f;  // Tốc độ hồi nhịp thở khi quay mặt về trước
     const float Ch2SurvivalDuration = 85f;     // Thời gian bác tài chạy nước rút qua đoạn sương mù (giây)
 
     // Trạng thái tiến trình kịch bản Tập 2
     static Ch2Act ch2CurrentAct = Ch2Act.Boarding;
     static Ch2Ending ch2Ending = Ch2Ending.None;
     static int ch2StopIndex = 0;
-    static bool ch2LinhOnBus = true;           // Linh ngồi phía trước ở Chặng 1, xuống xe ở Chặng 2
-    static bool ch2RaincoatBoarded = false;    // Vị khách áo mưa lên xe ở Chặng 3
+
+    // Trạng thái hành khách đời thường theo từng khung giờ
+    static bool ch2WorkerOnBus = true;         // 22:30 - 22:45: Anh công nhân
+    static bool ch2AuntieOnBus = true;         // 22:30 - 22:58: Cô đi chợ muộn
+    static bool ch2LinhOnBus = true;           // 22:30 - 23:12: Linh
+    static bool ch2LinhPhoneOn = false;        // 22:45 - 22:55: Linh mở điện thoại nhắn tin
+    static bool ch2DriverChoiceDone = false;
+
+    static bool ch2RaincoatBoarded = false;    // Vị khách áo mưa lên xe lúc 23:30
 
     static float ch2CurrentBusRearZ = Ch2NormalBusRearZ;
     static float ch2IllusionBlend = 0f;        // 0 = xe bình thường, 1 = hành lang ghế kéo dài
@@ -96,7 +130,11 @@ partial class Program
         ch2CurrentAct = Ch2Act.Boarding;
         ch2Ending = Ch2Ending.None;
         ch2StopIndex = 0;
+        ch2WorkerOnBus = true;
+        ch2AuntieOnBus = true;
         ch2LinhOnBus = true;
+        ch2LinhPhoneOn = false;
+        ch2DriverChoiceDone = false;
         ch2RaincoatBoarded = false;
         ch2CurrentBusRearZ = Ch2NormalBusRearZ;
         ch2IllusionBlend = 0f;
@@ -110,10 +148,15 @@ partial class Program
 
     static string GetCh2Objective()
     {
+        if (isTalking && dialogueStage == 1)
+        {
+            return HT("Choose a reply ([W/S] + [Enter] or [1/2]).", "Chọn câu trả lời ([W/S] + [Enter] hoặc phím [1/2]).");
+        }
+
         return ch2CurrentAct switch
         {
             Ch2Act.Boarding => HT("Ride the last Route 09 bus home.", "Ngồi chuyến xe buýt 09 cuối cùng về nhà."),
-            Ch2Act.CitySuburbs => HT("The bus is leaving the city lights behind.", "Xe đang rời khỏi khu phố sáng đèn."),
+            Ch2Act.CitySuburbs => HT("Chat with Uncle Ba while crossing the suburbs.", "Trò chuyện cùng bác Ba khi xe qua vùng ngoại thành."),
             Ch2Act.RaincoatGuest => HT("Someone boarded at the dark canal stop. Stay calm.", "Có người vừa lên ở trạm cầu kênh tối. Giữ bình tĩnh."),
             Ch2Act.IllusionShift => HT("Something feels wrong behind you. Hold Right-Click to look back.", "Sau lưng có cảm giác bất thường. Giữ Chuột Phải để ngoái lại."),
             Ch2Act.SurvivalTiming => HT("Hold Right-Click to freeze it. Release to catch your breath.", "Giữ Chuột Phải để ghìm chân nó. Nhả ra để lấy lại nhịp thở."),
