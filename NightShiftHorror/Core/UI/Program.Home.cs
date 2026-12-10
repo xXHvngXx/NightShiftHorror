@@ -836,7 +836,7 @@ partial class Program
         (string Title, string Sub, bool Unlocked)[] chapters =
         [
             (HT("Chapter 1", "Tập 1"), HT("Night Shift", "Ca Trực Đêm"), true),
-            (HT("Chapter 2", "Tập 2"), HT("The Last Bus", "Chuyến Xe Cuối"), false),
+            (HT("Chapter 2", "Tập 2"), HT("The Last Bus", "Chuyến Xe Cuối"), true),
             (HT("Chapter 3", "Tập 3"), HT("Empty Boarding House", "Khu Trọ Vắng"), false),
             (HT("Back", "Quay lại"), "", true)
         ];
@@ -944,6 +944,10 @@ partial class Program
                     {
                         StartGameFromHome();
                     }
+                    else if (i == 1)
+                    {
+                        StartChapter2FromHome();
+                    }
                     else if (i == 3)
                     {
                         homeSubMenu = 0;
@@ -956,15 +960,30 @@ partial class Program
 
             if (homeSubMenu == 1)
             {
-                if (Raylib.IsKeyPressed(KeyboardKey.Down) || Raylib.IsKeyPressed(KeyboardKey.S) ||
-                    Raylib.IsKeyPressed(KeyboardKey.Up) || Raylib.IsKeyPressed(KeyboardKey.W))
+                if (Raylib.IsKeyPressed(KeyboardKey.Down) || Raylib.IsKeyPressed(KeyboardKey.S))
                 {
-                    homeSelection = (homeSelection == 0) ? 3 : 0;
+                    homeSelection = homeSelection switch
+                    {
+                        0 => 1,
+                        1 => 3,
+                        _ => 0
+                    };
+                    HomeBlip();
+                }
+                else if (Raylib.IsKeyPressed(KeyboardKey.Up) || Raylib.IsKeyPressed(KeyboardKey.W))
+                {
+                    homeSelection = homeSelection switch
+                    {
+                        0 => 3,
+                        3 => 1,
+                        _ => 0
+                    };
                     HomeBlip();
                 }
                 else if (Raylib.IsKeyPressed(KeyboardKey.Enter) || Raylib.IsKeyPressed(KeyboardKey.Space))
                 {
                     if (homeSelection == 0) StartGameFromHome();
+                    else if (homeSelection == 1) StartChapter2FromHome();
                     else
                     {
                         homeSubMenu = 0;
@@ -1084,7 +1103,7 @@ partial class Program
         for (int i = 0; i < menuHoverAnim.Length; i++)
         {
             bool active = (homeSubMenu == 0 && i < mainItems.Length && homeSelection == i) ||
-                          (homeSubMenu == 1 && (i == 0 || i == 3) && homeSelection == i) ||
+                          (homeSubMenu == 1 && (i == 0 || i == 1 || i == 3) && homeSelection == i) ||
                           (homeSubMenu == 3 && i == 3 && homeOptionRow == 3);
             menuHoverAnim[i] += ((active ? 1f : 0f) - menuHoverAnim[i]) * hoverRate;
             menuPressAnim[i] += (0f - menuPressAnim[i]) * pressRate;
@@ -1230,6 +1249,7 @@ partial class Program
 
     static void StartGameFromHome()
     {
+        activeChapter = 1;
         if (homeBgmLoaded && Raylib.IsMusicStreamPlaying(homeBgm))
         {
             Raylib.StopMusicStream(homeBgm);
@@ -1252,6 +1272,7 @@ partial class Program
 
     static void ReturnToHome()
     {
+        activeChapter = 1;
         ResetGame();
         gameScene = -2;
         homeSubMenu = 0;
