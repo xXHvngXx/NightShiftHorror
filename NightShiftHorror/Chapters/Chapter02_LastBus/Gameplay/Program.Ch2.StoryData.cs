@@ -1,16 +1,18 @@
 ﻿using System.Numerics;
 using Raylib_cs;
 
-partial class Program
+public partial class Program
 {
     enum Ch2Act
     {
-        Boarding = 0,       // 22:30 - Rời bến trung tâm, xe còn đông khách đời thường
-        CitySuburbs = 1,    // 23:12 - Linh xuống trạm, trên xe chỉ còn bác Ba và Tú trò chuyện
-        RaincoatGuest = 2,  // 23:30 - Vị khách áo mưa lên ở trạm cầu kênh tối om
-        IllusionShift = 3,  // 00:00 - Ngoái lại thấy khoang xe kéo dãn sâu hun hút
-        SurvivalTiming = 4, // 00:01 - Giai đoạn Red Light / Green Light + căn nhịp thở
-        FinalArrival = 5    // 00:15 - Về tới bến cuối & phân nhánh kết thúc
+        IntroMonologue = 0,   // Độc thoại mở đầu trên nền đen sau đêm trực đường Số 9
+        BoardingCutscene = 1, // Cutscene camera lướt từ trạm mưa vào ghế ngồi trên xe buýt 09
+        Boarding = 2,         // 22:30 - Rời bến trung tâm, xe còn đông khách đời thường
+        CitySuburbs = 3,      // 23:12 - Linh xuống trạm, trên xe chỉ còn bác Ba và Tú trò chuyện
+        RaincoatGuest = 4,    // 23:30 - Vị khách áo mưa lên ở trạm cầu kênh tối om
+        IllusionShift = 5,    // 00:00 - Ngoái lại thấy khoang xe kéo dãn sâu hun hút
+        SurvivalTiming = 6,   // 00:01 - Giai đoạn Red Light / Green Light + căn nhịp thở
+        FinalArrival = 7      // 00:15 - Về tới bến cuối & phân nhánh kết thúc
     }
 
     enum Ch2Ending
@@ -31,6 +33,29 @@ partial class Program
         string LineEn,
         bool IsBanner = false
     );
+
+    public enum Ch2TransitMode
+    {
+        Hidden = 0,
+        Seated = 1,
+        WalkingAisle = 2,
+        DoorStep = 3
+    }
+
+    public struct Ch2PassengerState
+    {
+        public Ch2TransitMode Mode;
+        public Vector3 Pos;
+        public float YawDeg;
+        public float WalkPhase;
+    }
+
+    // Trạng thái vị trí & animation của 3 khách đời thường + Thực thể áo mưa
+    static Ch2PassengerState ch2WorkerState;
+    static Ch2PassengerState ch2AuntieState;
+    static Ch2PassengerState ch2LinhState;
+    static Ch2PassengerState ch2EntityState;
+    static bool ch2EntityWalkFinished = false;
 
     static readonly Ch2BusStop[] ch2Stops =
     [
@@ -94,6 +119,18 @@ partial class Program
             "The radio cut out... Why did it go dead silent? That smell of canal mud is right behind my neck...")
     ];
 
+    static readonly (string LineVi, string LineEn)[] ch2IntroMonologue =
+    [
+        ("Sau cái đêm trực ở cửa hàng tiện lợi cuối đường Số 9, tôi cầm 500 nghìn tiền công rời đi ngay lúc 5 giờ sáng và không bao giờ quay lại đó nữa.",
+         "After that overnight shift at the convenience store at the end of Road 9, I took the 500k cash at 5 AM and never went back."),
+        ("Mấy hôm đầu cứ nhắm mắt là tôi lại nhớ tiếng gõ trên tấm kính lúc 3 giờ sáng... nên tôi vùi đầu vào chạy đồ án trên trường cho quên.",
+         "For the first few days, closing my eyes brought back the tapping on the glass at 3 AM... so I buried myself in campus project deadlines to forget."),
+        ("Tối nay ở lại phòng lab sửa nốt bài tới hơn 10 giờ đêm, dắt xe ra cổng thì bánh sau lại cán đinh xẹp lép giữa trời mưa dầm.",
+         "Tonight I stayed in the lab past 10 PM finishing the build, only to find my rear tire flat in the pouring rain."),
+        ("22:25 — Không còn tiệm sửa xe nào mở cửa, tôi đành gửi tạm xe ở trường rồi chạy bộ ra trạm trung tâm, kịp leo lên chuyến buýt số 09 cuối cùng trong ngày.",
+         "22:25 — With every repair shop closed, I left my bike on campus and ran to the central stop, barely catching the last Route 09 bus of the night.")
+    ];
+
     // Tham số không gian & cơ chế sinh tồn Tập 2 (đã cân bằng lại nhịp thở)
     const float Ch2NormalBusRearZ = -5.2f;     // Chiều dài khoang sau bình thường
     const float Ch2IllusionBusRearZ = -34.0f;  // Chiều dài khi bẻ gãy không gian (15+ hàng ghế)
@@ -127,15 +164,49 @@ partial class Program
 
     static void ResetChapter2Story()
     {
-        ch2CurrentAct = Ch2Act.Boarding;
+        ch2CurrentAct = Ch2Act.IntroMonologue;
         ch2Ending = Ch2Ending.None;
         ch2StopIndex = 0;
+
         ch2WorkerOnBus = true;
         ch2AuntieOnBus = true;
         ch2LinhOnBus = true;
         ch2LinhPhoneOn = false;
         ch2DriverChoiceDone = false;
+
         ch2RaincoatBoarded = false;
+        ch2EntityWalkFinished = false;
+
+        // Khởi tạo tọa độ ngồi chuẩn trên ghế xe buýt (X > 0: dãy trái, X < 0: dãy phải)
+        ch2WorkerState = new Ch2PassengerState
+        {
+            Mode = Ch2TransitMode.Seated,
+            Pos = new Vector3(-0.64f, 0f, 1.95f),
+            YawDeg = 0f,
+            WalkPhase = 0f
+        };
+        ch2AuntieState = new Ch2PassengerState
+        {
+            Mode = Ch2TransitMode.Seated,
+            Pos = new Vector3(0.64f, 0f, -0.25f),
+            YawDeg = 0f,
+            WalkPhase = 0f
+        };
+        ch2LinhState = new Ch2PassengerState
+        {
+            Mode = Ch2TransitMode.Seated,
+            Pos = new Vector3(0.64f, 0f, 0.88f),
+            YawDeg = 0f,
+            WalkPhase = 0f
+        };
+        ch2EntityState = new Ch2PassengerState
+        {
+            Mode = Ch2TransitMode.Hidden,
+            Pos = new Vector3(-1.15f, 0f, 3.22f),
+            YawDeg = 90f,
+            WalkPhase = 0f
+        };
+
         ch2CurrentBusRearZ = Ch2NormalBusRearZ;
         ch2IllusionBlend = 0f;
         ch2EntityZ = -4.6f;

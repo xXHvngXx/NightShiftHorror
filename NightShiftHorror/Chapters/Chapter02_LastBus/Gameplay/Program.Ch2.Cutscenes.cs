@@ -68,4 +68,169 @@ partial class Program
             Raylib.DrawTextEx(viFont, line, new Vector2(x, cursorY), fontSize, 1f, color);
         }
     }
+
+    static int ch2IntroLineIndex = 0;
+    static float ch2BoardingCutsceneTimer = 0f;
+    static float ch2IntroFadeAlpha = 1f;
+
+    static void StartChapter2IntroSequence()
+    {
+        ch2IntroLineIndex = 0;
+        ch2BoardingCutsceneTimer = 0f;
+        ch2IntroFadeAlpha = 1f;
+        ch2CurrentAct = Ch2Act.IntroMonologue;
+        StartDialogue(
+            HT("Tu", "Tú"),
+            HT(ch2IntroMonologue[0].LineEn, ch2IntroMonologue[0].LineVi),
+            stage: 2,
+            talkingToNpc: false
+        );
+    }
+
+    static void UpdateAndDrawCh2IntroMonologue(float dt)
+    {
+        UpdateTypewriter(dt, GetSpeakerPitch("Tú"));
+        bool textFinished = (int)visibleChars >= fullText.Length;
+
+        if (!textFinished && (Raylib.IsKeyPressed(KeyboardKey.Space) || Raylib.IsKeyPressed(KeyboardKey.F) || IsConfirmKeyPressed()))
+        {
+            visibleChars = fullText.Length;
+        }
+        else if (textFinished && (IsConfirmKeyPressed() || Raylib.IsKeyPressed(KeyboardKey.Space) || Raylib.IsKeyPressed(KeyboardKey.F)))
+        {
+            ch2IntroLineIndex++;
+            if (ch2IntroLineIndex < ch2IntroMonologue.Length)
+            {
+                StartDialogue(
+                    HT("Tu", "Tú"),
+                    HT(ch2IntroMonologue[ch2IntroLineIndex].LineEn, ch2IntroMonologue[ch2IntroLineIndex].LineVi),
+                    stage: 2,
+                    talkingToNpc: false
+                );
+            }
+            else
+            {
+                // Kết thúc độc thoại -> chuyển sang Cutscene 3D bước lên xe buýt 09
+                isTalking = false;
+                StopDialogueVoice();
+                dialogueStage = 0;
+                ch2CurrentAct = Ch2Act.BoardingCutscene;
+                ch2BoardingCutsceneTimer = 0f;
+                ch2IntroFadeAlpha = 1f;
+                Raylib.GetMouseDelta();
+            }
+        }
+
+        Raylib.BeginDrawing();
+        Raylib.ClearBackground(new Color(4, 5, 8, 255));
+        DrawVignette(145);
+
+        // Nhãn thời gian & địa điểm góc trên trái
+        string header = HT("22:25  •  CENTRAL BUS STATION (RAINY NIGHT)", "22:25  •  TRẠM TRUNG TÂM BẾN THÀNH (ĐÊM MƯA)");
+        Raylib.DrawTextEx(viFont, header, new Vector2(36, 28), 18f, 1f, new Color(130, 145, 165, 200));
+
+        DrawDialogueBox();
+        Raylib.EndDrawing();
+    }
+
+    static void UpdateAndDrawCh2BoardingCutscene(float dt)
+    {
+        const float TotalDuration = 7.5f;
+        ch2BoardingCutsceneTimer += dt;
+        ch2IntroFadeAlpha = MathF.Max(0f, ch2IntroFadeAlpha - dt * 0.85f);
+
+        bool usingGlbBus = homeBusModelLoaded;
+        float floorY = usingGlbBus ? Props.Ch2GlbCabinFloorY : 0f;
+        float baseEyeHeight = usingGlbBus ? 1.08f : 1.22f;
+        float seatZ = usingGlbBus ? -2.85f : -3.15f;
+        Vector3 finalSeatEye = new(0.68f, baseEyeHeight + floorY, seatZ);
+
+        Vector3 camPos;
+        Vector3 camLook;
+
+        if (ch2BoardingCutsceneTimer < 2.8f)
+        {
+            // Cảnh 1: Góc quay từ bên ngoài trạm mưa nhìn đầu xe buýt 09 đang bật đèn pha
+            float p = Math.Clamp(ch2BoardingCutsceneTimer / 2.8f, 0f, 1f);
+            float s = p * p * (3f - 2f * p);
+            camPos = Vector3.Lerp(new Vector3(3.1f, floorY + 1.65f, 7.6f), new Vector3(2.15f, floorY + 1.48f, 4.3f), s);
+            camLook = Vector3.Lerp(new Vector3(0.0f, floorY + 1.15f, 3.2f), new Vector3(-0.45f, floorY + 1.15f, 3.3f), s);
+        }
+        else if (ch2BoardingCutsceneTimer < 5.4f)
+        {
+            // Cảnh 2: Lướt dọc lối đi khoang xe sáng đèn vàng ấm, ngang qua bác Ba & Linh
+            float p = Math.Clamp((ch2BoardingCutsceneTimer - 2.8f) / 2.6f, 0f, 1f);
+            float s = p * p * (3f - 2f * p);
+            camPos = Vector3.Lerp(new Vector3(0.05f, floorY + 1.52f, 2.6f), new Vector3(0.15f, floorY + 1.45f, -0.8f), s);
+            camLook = Vector3.Lerp(new Vector3(-0.55f, floorY + 1.08f, 1.1f), new Vector3(0.55f, floorY + 1.05f, -2.5f), s);
+        }
+        else
+        {
+            // Cảnh 3: Hạ tầm mắt ngồi vào ghế bên cửa kính của Tú
+            float p = Math.Clamp((ch2BoardingCutsceneTimer - 5.4f) / 2.1f, 0f, 1f);
+            float s = p * p * (3f - 2f * p);
+            camPos = Vector3.Lerp(new Vector3(0.15f, floorY + 1.45f, -0.8f), finalSeatEye, s);
+            camLook = Vector3.Lerp(new Vector3(0.55f, floorY + 1.05f, -2.5f), finalSeatEye + new Vector3(0f, -0.04f, 1f), s);
+        }
+
+        camera.Position = camPos;
+        camera.Target = camLook;
+        camera.Up = Vector3.UnitY;
+        camera.FovY += (62.0f - camera.FovY) * (1f - MathF.Exp(-5.0f * dt));
+
+        Raylib.BeginDrawing();
+        Raylib.ClearBackground(new Color(5, 7, 11, 255));
+
+        Raylib.BeginMode3D(camera);
+        // Xe đang dừng đón khách tại trạm nên roadScroll đứng yên (0f)
+        Props.DrawCh2NightEnvironment(0f, ch2BoardingCutsceneTimer, cityArea: true);
+        Props.DrawCh2BusInterior(
+            rearZ: Ch2NormalBusRearZ,
+            lightsOn: true,
+            time: ch2BoardingCutsceneTimer,
+            workerState: ch2WorkerState,
+            auntieState: ch2AuntieState,
+            linhState: ch2LinhState,
+            linhPhoneOn: false,
+            entityVisible: false,
+            entityState: ch2EntityState,
+            entityZ: -4.6f,
+            isIllusionMode: false
+        );
+        Raylib.EndMode3D();
+
+        DrawVignette(115);
+
+        // Khung viền điện ảnh (Letterbox bars) giống Chapter 1
+        int barH = 74;
+        Raylib.DrawRectangle(0, 0, ScreenWidth, barH, Color.Black);
+        Raylib.DrawRectangle(0, ScreenHeight - barH, ScreenWidth, barH, Color.Black);
+
+        string caption = ch2BoardingCutsceneTimer < 2.8f
+            ? HT("22:30 - Last Route 09 bus idling at Central Station in the rain", "22:30 - Chuyến xe buýt số 09 cuối cùng chờ khách giữa đêm mưa")
+            : (ch2BoardingCutsceneTimer < 5.4f
+                ? HT("Warm yellow cabin lights and a handful of late commuters", "Khoang xe ấm ánh đèn vàng cùng vài hành khách về khuya")
+                : HT("Taking the window seat near the back as the engine rumbles to life", "Ngồi vào hàng ghế bên cửa kính khi tiếng máy xe bắt đầu nổ giòn"));
+
+        float capW = Raylib.MeasureTextEx(viFont, caption, 22f, 1f).X;
+        DrawViText(caption, (int)((ScreenWidth - capW) * 0.5f), ScreenHeight - 50, 22, Color.RayWhite);
+
+        if (ch2IntroFadeAlpha > 0f)
+        {
+            Raylib.DrawRectangle(0, 0, ScreenWidth, ScreenHeight, new Color(0, 0, 0, (int)(ch2IntroFadeAlpha * 255)));
+        }
+
+        Raylib.EndDrawing();
+
+        // Kết thúc Cutscene hoặc bấm Space/Enter để vào thẳng ghế ngồi
+        if (ch2BoardingCutsceneTimer >= TotalDuration || Raylib.IsKeyPressed(KeyboardKey.Space) || Raylib.IsKeyPressed(KeyboardKey.Enter))
+        {
+            ch2CurrentAct = Ch2Act.Boarding;
+            ch2Timer = 0f;
+            ch2LookYaw = 0f;
+            ch2LookPitch = -0.04f;
+            camera.FovY = NormalFov;
+            Raylib.GetMouseDelta();
+        }
+    }
 }

@@ -1322,12 +1322,14 @@ partial class Program
                     rearZ: -5.2f,
                     lightsOn: true,
                     time: time,
-                    linhSeated: true,
+                    workerState: new Ch2PassengerState { Mode = Ch2TransitMode.Seated, Pos = new Vector3(-0.64f, 0f, 2.05f) },
+                    auntieState: new Ch2PassengerState { Mode = Ch2TransitMode.Seated, Pos = new Vector3(0.64f, 0f, -0.19f) },
+                    linhState: new Ch2PassengerState { Mode = Ch2TransitMode.Seated, Pos = new Vector3(0.64f, 0f, 0.93f) },
+                    linhPhoneOn: true,
                     entityVisible: false,
+                    entityState: default,
                     entityZ: -4.6f,
-                    workerSeated: true,
-                    auntieSeated: true,
-                    linhPhoneOn: true
+                    isIllusionMode: false
                 );
             }
 
