@@ -53,11 +53,9 @@ partial class Program
     internal static bool homeBusModelLoaded = false;
     static float homeBusAutoScale = 1f;
     static Vector3 homeBusCenterOffset = Vector3.Zero;
+    static bool[] homeBusGlassMeshes = [];
 
-    // Chỉnh góc này (0f, 90f, -90f, 180f) nếu đầu xe buýt bị quay ngang hoặc quay ngược
     const float HomeBusYawOffsetDeg = 0f;
-
-
 
     record HomeCreditLine(string RoleEn, string RoleVi, string ValueEn, string ValueVi, int Kind);
 
@@ -317,7 +315,7 @@ partial class Program
         homeSceneTarget = Raylib.LoadRenderTexture(ScreenWidth, ScreenHeight);
         Raylib.SetTextureFilter(homeSceneTarget.Texture, TextureFilter.Bilinear);
         homeTargetLoaded = true;
-        EnsureHomeBusModel(); 
+        EnsureHomeBusModel();
     }
 
     static float SmoothStep01(float x)
@@ -680,6 +678,33 @@ partial class Program
 
     static bool autoBootJumpscareDone = false;
 
+    static unsafe void SetupBusTransparentWindows(Model model)
+    {
+        homeBusGlassMeshes = new bool[model.MeshCount];
+        bool[] glassMaterials = new bool[model.MaterialCount];
+
+        for (int m = 0; m < model.MaterialCount; m++)
+        {
+            Color col = model.Materials[m].Maps[(int)MaterialMapIndex.Albedo].Color;
+            bool isGlass = col.A < 252 || (col.R < 75 && col.G < 80 && col.B < 90);
+            if (isGlass)
+            {
+                glassMaterials[m] = true;
+                model.Materials[m].Maps[(int)MaterialMapIndex.Albedo].Texture = new Texture2D { Id = Rlgl.GetTextureIdDefault(), Width = 1, Height = 1, Mipmaps = 1, Format = PixelFormat.UncompressedR8G8B8A8 };
+                model.Materials[m].Maps[(int)MaterialMapIndex.Albedo].Color = new Color(165, 200, 225, 28);
+            }
+        }
+
+        for (int i = 0; i < model.MeshCount; i++)
+        {
+            int matIdx = model.MeshMaterial[i];
+            if (matIdx >= 0 && matIdx < glassMaterials.Length && glassMaterials[matIdx])
+            {
+                homeBusGlassMeshes[i] = true;
+            }
+        }
+    }
+
     internal static void EnsureHomeBusModel()
     {
         if (homeBusModelAttempted) return;
@@ -710,38 +735,55 @@ partial class Program
 
         Vector3 center = (box.Min + box.Max) * 0.5f;
         homeBusCenterOffset = new Vector3(-center.X, -box.Min.Y, -center.Z);
+        SetupBusTransparentWindows(homeBusModel);
         homeBusModelLoaded = true;
     }
 
-    internal static void DrawHomeBusGlb(float time, bool insideView = false)
+    internal static unsafe void DrawHomeBusGlb(float time, bool insideView = false)
     {
         if (!homeBusModelLoaded) return;
 
         float bumpY = MathF.Sin(time * 16f) * 0.008f + MathF.Sin(time * 6.5f) * 0.010f;
         float rollDeg = insideView ? 0f : MathF.Sin(time * 5.2f) * 0.35f;
 
+        Vector3 pos = new(
+            homeBusCenterOffset.X * homeBusAutoScale,
+            homeBusCenterOffset.Y * homeBusAutoScale + bumpY,
+            homeBusCenterOffset.Z * homeBusAutoScale - 0.45f
+        );
+
+        Rlgl.PushMatrix();
+        Rlgl.Translatef(pos.X, pos.Y, pos.Z);
+        Rlgl.Rotatef(HomeBusYawOffsetDeg + rollDeg, 0f, 1f, 0f);
+        Rlgl.Scalef(homeBusAutoScale, homeBusAutoScale, homeBusAutoScale);
+
         if (insideView)
         {
             Rlgl.DisableBackfaceCulling();
         }
 
-        Raylib.DrawModelEx(
-            homeBusModel,
-            new Vector3(
-                homeBusCenterOffset.X * homeBusAutoScale,
-                homeBusCenterOffset.Y * homeBusAutoScale + bumpY,
-                homeBusCenterOffset.Z * homeBusAutoScale - 0.45f
-            ),
-            Vector3.UnitY,
-            HomeBusYawOffsetDeg + rollDeg,
-            new Vector3(homeBusAutoScale, homeBusAutoScale, homeBusAutoScale),
-            Color.White
-        );
-
-        if (insideView)
+        for (int i = 0; i < homeBusModel.MeshCount; i++)
         {
-            Rlgl.EnableBackfaceCulling();
+            if (i < homeBusGlassMeshes.Length && homeBusGlassMeshes[i]) continue;
+            int matIdx = homeBusModel.MeshMaterial[i];
+            Raylib.DrawMesh(homeBusModel.Meshes[i], homeBusModel.Materials[matIdx], homeBusModel.Transform);
         }
+
+        Rlgl.DisableDepthMask();
+        Rlgl.DisableBackfaceCulling();
+        Color glassTint = insideView ? new Color(170, 205, 230, 24) : new Color(95, 130, 160, 115);
+
+        for (int i = 0; i < homeBusModel.MeshCount; i++)
+        {
+            if (i >= homeBusGlassMeshes.Length || !homeBusGlassMeshes[i]) continue;
+            int matIdx = homeBusModel.MeshMaterial[i];
+            homeBusModel.Materials[matIdx].Maps[(int)MaterialMapIndex.Albedo].Color = glassTint;
+            Raylib.DrawMesh(homeBusModel.Meshes[i], homeBusModel.Materials[matIdx], homeBusModel.Transform);
+        }
+
+        Rlgl.EnableBackfaceCulling();
+        Rlgl.EnableDepthMask();
+        Rlgl.PopMatrix();
     }
 
     internal static void DrawHomeCh2WideRainAndHeadlights(float time, bool drawRain = true)
@@ -750,18 +792,15 @@ partial class Program
 
         Raylib.BeginBlendMode(BlendMode.Additive);
 
-        // 1. HAI CỤM ĐÈN PHA TRƯỚC: Lõi chóa + 3 tầng tán xạ mềm dần (không còn mép nón cứng)
         float[] sideX = [-0.94f, 0.94f];
         for (int i = 0; i < 2; i++)
         {
             float sx = sideX[i];
             Vector3 lensPos = new(sx, 0.60f, 4.24f);
 
-            // Tâm chóa đèn LED & quầng lóa sương nhẹ
             Raylib.DrawSphere(lensPos, 0.08f, HC(255, 252, 238, 195f * flicker));
             Raylib.DrawSphere(lensPos, 0.20f, HC(255, 240, 195, 36f * flicker));
 
-            // Tầng 1: Lõi sáng gần đầu xe (ngắn, dịu)
             Raylib.DrawCylinderEx(
                 new Vector3(sx, 0.59f, 4.26f),
                 new Vector3(sx * 1.25f, 0.24f, 11.5f),
@@ -769,7 +808,6 @@ partial class Program
                 HC(255, 246, 215, 22f * flicker)
             );
 
-            // Tầng 2: Luồng chiếu tầm trung mở rộng
             Raylib.DrawCylinderEx(
                 new Vector3(sx, 0.59f, 4.26f),
                 new Vector3(sx * 1.55f, 0.12f, 18.0f),
@@ -777,7 +815,6 @@ partial class Program
                 HC(235, 242, 255, 11f * flicker)
             );
 
-            // Tầng 3: Quầng sương pha loãng xa
             Raylib.DrawCylinderEx(
                 new Vector3(sx, 0.59f, 4.26f),
                 new Vector3(sx * 1.90f, 0.05f, 24.5f),
@@ -785,7 +822,6 @@ partial class Program
                 HC(200, 220, 255, 5f * flicker)
             );
 
-            // Vệt phản quang trải mềm trên mặt đường ướt (nhiều lớp chồng mờ)
             Raylib.DrawCylinderEx(
                 new Vector3(sx * 1.02f, -0.33f, 4.8f),
                 new Vector3(sx * 1.38f, -0.33f, 14.5f),
@@ -800,12 +836,10 @@ partial class Program
             );
         }
 
-        // 2. HAI CỤM ĐÈN HẬU ĐỎ PHÍA SAU: Dải LED mảnh ép sát mép đuôi xe + quầng mờ thấp
         for (int i = 0; i < 2; i++)
         {
-            float rx = sideX[i] * 1.01f; // ±0.95f sát mép thân đuôi Scania
+            float rx = sideX[i] * 1.01f;
 
-            // Dải LED đỏ mảnh dọc thân đuôi xe (bán kính nhỏ 0.032f để không bị cộm)
             Raylib.DrawCylinderEx(
                 new Vector3(rx, 0.72f, -5.21f),
                 new Vector3(rx, 1.06f, -5.21f),
@@ -813,11 +847,9 @@ partial class Program
                 HC(255, 32, 32, 195)
             );
 
-            // Quầng hào quang đỏ cực dịu (alpha thấp để hòa vào nền tối)
             Raylib.DrawSphere(new Vector3(rx, 0.89f, -5.22f), 0.18f, HC(255, 22, 22, 26));
             Raylib.DrawSphere(new Vector3(rx, 0.89f, -5.22f), 0.38f, HC(220, 10, 15, 9));
 
-            // Ánh đỏ phản chiếu nhẹ xuống mặt đường nhựa ướt phía sau
             Raylib.DrawCylinderEx(
                 new Vector3(rx, -0.33f, -5.25f),
                 new Vector3(rx * 1.12f, -0.33f, -7.6f),
@@ -830,7 +862,6 @@ partial class Program
 
         if (!drawRain) return;
 
-        // 3. Màn mưa 3D phủ rộng toàn cảnh
         Color rainCol = HC(185, 202, 228, 82);
         for (int i = 0; i < 240; i++)
         {
@@ -1280,7 +1311,6 @@ partial class Program
             menuPressAnim[i] += (0f - menuPressAnim[i]) * pressRate;
         }
 
-        // Chuyển đổi cảnh nền 3D theo phần đang được trỏ tới trên menu Chọn Phần
         bool previewCh2 = (homeSubMenu == 1 && homeSelection == 1);
         if (previewCh2 != homeWasPreviewingCh2)
         {
@@ -1296,13 +1326,11 @@ partial class Program
             homeCh2RoadScroll += 16.5f * clampedDt;
             float busBumpY = MathF.Sin(time * 16f) * 0.008f + MathF.Sin(time * 6.5f) * 0.010f;
 
-            // Góc máy toàn cảnh đặt chếch xa bên lề đường tối, bao quát trọn chiếc xe buýt chạy dưới mưa
             camera.Position = new Vector3(
                 8.6f + MathF.Sin(homeOrbitAngle * 0.55f) * 1.35f + homePanAngle * 0.85f,
                 3.25f + busBumpY - normMouseY * 0.25f,
                 11.2f + MathF.Cos(homeOrbitAngle * 0.55f) * 1.55f
             );
-            // Tâm nhìn hơi lệch nhẹ để thân xe nằm gọn ở khoảng giữa màn hình, không bị chữ đè
             camera.Target = new Vector3(0.55f + homePanAngle * 0.35f, 1.35f, -0.45f);
             camera.Up = Vector3.UnitY;
             camera.FovY = 46f;

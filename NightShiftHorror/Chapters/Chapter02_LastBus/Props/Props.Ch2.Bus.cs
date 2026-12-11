@@ -4,8 +4,12 @@ using Raylib_cs;
 partial class Props
 {
     public const float Ch2GlbCabinFloorY = 0.68f;
-    const float Ch2NpcScale = 0.78f;          // Thu nhỏ tỷ lệ NPC cho vừa khít ghế & trần xe Scania .glb
-    const float Ch2SeatSinkOffset = -0.16f;   // Hạ hông NPC xuống sát mặt nệm ghế, hết nổi lơ lửng
+    const float Ch2NpcScale = 0.58f;
+    const float Ch2WindowSeatX = 0.48f;
+    const float Ch2SeatSinkOffset = 0.14f;
+
+    static float AdjustBusSeatX(float rawX)
+        => MathF.Abs(rawX) > 0.30f ? MathF.Sign(rawX) * Ch2WindowSeatX : rawX;
 
     internal static void DrawCh2BusInterior(
         float rearZ,
@@ -25,7 +29,6 @@ partial class Props
         bool useGlbBus = Program.homeBusModelLoaded;
         float floorY = useGlbBus ? Ch2GlbCabinFloorY : 0f;
 
-        // Tính hệ số kéo dãn trục Z của khoang xe dựa theo rearZ (từ 1.0x khi bình thường -> ~3.6x khi ảo giác)
         float stretchZ = 1.0f;
         if (rearZ < -5.2f)
         {
@@ -35,7 +38,6 @@ partial class Props
         if (useGlbBus)
         {
             Rlgl.PushMatrix();
-            // Neo điểm cố định tại đầu xe (Z = 4.2f) để đầu xe & ghế Tú giữ nguyên vị trí, chỉ phần đuôi xe kéo dài hút về -Z
             const float anchorFrontZ = 4.2f;
             Rlgl.Translatef(0f, 0f, anchorFrontZ);
             Rlgl.Scalef(1f, 1f, stretchZ);
@@ -48,7 +50,7 @@ partial class Props
         }
 
         const float halfW = 1.22f;
-        const float roofY = 1.92f;
+        float roofY = useGlbBus ? 1.56f : 1.92f;
         const float frontZ = 4.25f;
         float length = frontZ - rearZ;
         float centerZ = (frontZ + rearZ) * 0.5f;
@@ -58,7 +60,6 @@ partial class Props
         Color roofCol = new(42, 46, 52, 255);
         Color metalCol = new(135, 142, 150, 255);
 
-        // Chỉ vẽ khung hộp dự phòng khi máy không nạp được file .glb
         if (!useGlbBus)
         {
             Raylib.DrawCube(new Vector3(0f, floorY - 0.05f, centerZ), halfW * 2f, 0.1f, length, floorCol);
@@ -105,23 +106,19 @@ partial class Props
             }
         }
 
-        // Bóng đèn huỳnh quang dọc trần xe (soi sáng hành lang kéo dài)
-        for (float z = 3.0f; z > rearZ + 0.6f; z -= 2.4f)
+        float lightStartZ = useGlbBus ? 2.6f : 3.0f;
+        for (float z = lightStartZ; z > rearZ + 0.8f; z -= 2.4f)
         {
             float depthFade = Math.Clamp(1f - MathF.Max(0f, (-z - 8.0f) / 30f), 0.22f, 1f);
             Color tubeCol = lightsOn
                 ? FadeColor(new Color(210, 238, 245, 255), depthFade)
                 : new Color(25, 30, 34, 255);
-            Raylib.DrawCube(new Vector3(0f, floorY + roofY - 0.02f, z), 0.14f, 0.04f, 1.10f, tubeCol);
+            Raylib.DrawCube(new Vector3(0f, floorY + roofY - 0.02f, z), 0.12f, 0.03f, 0.95f, tubeCol);
         }
 
-        // Buồng lái & Bác Ba tài xế
         DrawCh2DriverCabin(frontZ, floorY, roofY, lightsOn, time, useGlbBus);
-
-        // Các hành khách đời thường
         DrawCh2CasualPassengers(floorY, time, workerState, auntieState, linhState, linhPhoneOn);
 
-        // Thực thể áo mưa
         if (entityVisible)
         {
             DrawCh2RaincoatEntity(entityState, entityZ, floorY, time, lightsOn, isIllusionMode);
@@ -154,8 +151,7 @@ partial class Props
 
     static void DrawCh2DriverCabin(float frontZ, float floorY, float roofY, bool lightsOn, float time, bool useGlbBus)
     {
-        // Xe buýt Việt Nam lưu thông bên phải -> ghế lái nằm bên TRÁI (+X = +0.66f)
-        const float driverX = 0.66f;
+        const float driverX = 0.50f;
 
         if (!useGlbBus)
         {
@@ -164,26 +160,22 @@ partial class Props
             Raylib.DrawCube(new Vector3(-1.18f, floorY + 1.22f, frontZ), 0.10f, 0.90f, 0.12f, new Color(24, 28, 34, 255));
             Raylib.DrawCube(new Vector3(1.18f, floorY + 1.22f, frontZ), 0.10f, 0.90f, 0.12f, new Color(24, 28, 34, 255));
 
-            // Đồng hồ táp-lô & vô-lăng bên trái
             Raylib.DrawCube(new Vector3(driverX, floorY + 0.96f, frontZ - 0.45f), 0.42f, 0.12f, 0.08f, new Color(40, 175, 130, 255));
             Raylib.DrawCylinder(new Vector3(driverX, floorY + 1.06f, frontZ - 0.65f), 0.22f, 0.22f, 0.03f, 16, new Color(18, 18, 20, 255));
 
-            // Vách ngăn sau lưng bác tài
             Raylib.DrawCube(new Vector3(driverX, floorY + 0.62f, 3.05f), 0.98f, 1.24f, 0.06f, new Color(32, 36, 42, 255));
             Raylib.DrawCube(new Vector3(driverX, floorY + 1.52f, 3.05f), 0.94f, 0.55f, 0.03f, new Color(18, 26, 34, 85));
+
+            Raylib.DrawCube(new Vector3(0f, floorY + roofY - 0.16f, frontZ - 0.48f), 1.26f, 0.18f, 0.10f, new Color(14, 14, 16, 255));
+            Raylib.DrawCube(new Vector3(0f, floorY + roofY - 0.16f, frontZ - 0.54f), 1.16f, 0.11f, 0.02f,
+                lightsOn ? new Color(225, 75, 35, 255) : new Color(90, 20, 15, 255));
         }
 
-        // Bảng đèn LED báo trạm trên trần đầu xe
-        Raylib.DrawCube(new Vector3(0f, floorY + roofY - 0.16f, frontZ - 0.48f), 1.26f, 0.18f, 0.10f, new Color(14, 14, 16, 255));
-        Raylib.DrawCube(new Vector3(0f, floorY + roofY - 0.16f, frontZ - 0.54f), 1.16f, 0.11f, 0.02f,
-            lightsOn ? new Color(225, 75, 35, 255) : new Color(90, 20, 15, 255));
-
-        // Bác Ba (Tài xế) ngồi đúng ghế lái bên trái buồng lái Scania .glb
-        float driverZ = useGlbBus ? 3.82f : 3.45f;
-        float driverSeatY = floorY + (useGlbBus ? -0.10f : -0.14f);
+        float driverZ = useGlbBus ? 3.44f : 3.45f;
+        float driverSeatY = floorY + (useGlbBus ? 0.06f : -0.02f);
         Vector3 driverPos = new(driverX, driverSeatY, driverZ);
         Vector3? driverLook = MathF.Sin(time * 0.45f) > 0.72f
-            ? new Vector3(0.28f, floorY + 1.52f, driverZ + 0.55f)
+            ? new Vector3(0.28f, floorY + 1.18f, driverZ + 0.45f)
             : null;
 
         DrawScaledSeatedPerson(
@@ -206,25 +198,23 @@ partial class Props
         Program.Ch2PassengerState linhState,
         bool linhPhoneOn)
     {
-        // 1. Anh công nhân (ghế trước bên phải X = -0.64f)
         if (workerState.Mode != Program.Ch2TransitMode.Hidden)
         {
             if (workerState.Mode == Program.Ch2TransitMode.Seated)
             {
-                Vector3 pos = new(workerState.Pos.X, floorY + Ch2SeatSinkOffset, workerState.Pos.Z);
-                float nod = MathF.Sin(time * 1.1f) * 0.04f;
+                Vector3 pos = new(AdjustBusSeatX(workerState.Pos.X), floorY + Ch2SeatSinkOffset, workerState.Pos.Z);
+                float nod = MathF.Sin(time * 1.1f) * 0.03f;
                 DrawScaledSeatedPerson(
                     pos: pos,
                     yawDeg: 0f,
                     shirt: new Color(48, 76, 112, 255),
                     hair: new Color(26, 26, 30, 255),
-                    viewerPos: pos + new Vector3(0.05f + nod, 0.78f, 0.50f),
+                    viewerPos: pos + new Vector3(0.04f + nod, 0.56f, 0.36f),
                     faceId: FaceId.Friend1,
                     isFemale: false,
                     scale: Ch2NpcScale
                 );
-                // Ba lô đặt trên đùi
-                Raylib.DrawCube(pos + new Vector3(0f, 0.56f, 0.22f), 0.24f, 0.18f, 0.14f, new Color(32, 34, 38, 255));
+                Raylib.DrawCube(pos + new Vector3(0f, 0.40f, 0.16f), 0.18f, 0.14f, 0.11f, new Color(32, 34, 38, 255));
             }
             else
             {
@@ -238,29 +228,28 @@ partial class Props
                     hair: new Color(26, 26, 30, 255),
                     isFemale: false,
                     isRaincoatEntity: false,
-                    scale: Ch2NpcScale
+                    scale: 0.68f
                 );
             }
         }
 
-        // 2. Cô khách đi chợ muộn (ghế giữa bên trái X = +0.64f)
         if (auntieState.Mode != Program.Ch2TransitMode.Hidden)
         {
             if (auntieState.Mode == Program.Ch2TransitMode.Seated)
             {
-                Vector3 pos = new(auntieState.Pos.X, floorY + Ch2SeatSinkOffset, auntieState.Pos.Z);
-                float lookOut = MathF.Sin(time * 0.6f) > 0.2f ? 0.42f : -0.15f;
+                Vector3 pos = new(AdjustBusSeatX(auntieState.Pos.X), floorY + Ch2SeatSinkOffset, auntieState.Pos.Z);
+                float lookOut = MathF.Sin(time * 0.6f) > 0.2f ? 0.32f : -0.10f;
                 DrawScaledSeatedPerson(
                     pos: pos,
                     yawDeg: 0f,
                     shirt: new Color(138, 78, 86, 255),
                     hair: new Color(45, 38, 36, 255),
-                    viewerPos: pos + new Vector3(lookOut, 1.12f, 0.58f),
+                    viewerPos: pos + new Vector3(lookOut, 0.80f, 0.42f),
                     faceId: FaceId.YellowNormal,
                     isFemale: true,
                     scale: Ch2NpcScale
                 );
-                Raylib.DrawCube(pos + new Vector3(-0.22f, 0.18f, 0.16f), 0.20f, 0.24f, 0.22f, new Color(165, 58, 52, 255));
+                Raylib.DrawCube(pos + new Vector3(-0.15f, 0.14f, 0.12f), 0.15f, 0.18f, 0.16f, new Color(165, 58, 52, 255));
             }
             else
             {
@@ -274,21 +263,20 @@ partial class Props
                     hair: new Color(45, 38, 36, 255),
                     isFemale: true,
                     isRaincoatEntity: false,
-                    scale: Ch2NpcScale
+                    scale: 0.68f
                 );
             }
         }
 
-        // 3. Linh (ghế trước bên trái X = +0.64f)
         if (linhState.Mode != Program.Ch2TransitMode.Hidden)
         {
             if (linhState.Mode == Program.Ch2TransitMode.Seated)
             {
-                Vector3 pos = new(linhState.Pos.X, floorY + Ch2SeatSinkOffset, linhState.Pos.Z);
-                float nodSway = MathF.Sin(time * 1.4f) * 0.04f;
+                Vector3 pos = new(AdjustBusSeatX(linhState.Pos.X), floorY + Ch2SeatSinkOffset, linhState.Pos.Z);
+                float nodSway = MathF.Sin(time * 1.4f) * 0.03f;
                 Vector3 lookTarget = linhPhoneOn
-                    ? pos + new Vector3(-0.02f, 0.88f, 0.38f)
-                    : pos + new Vector3(0.14f + nodSway, 1.00f, 0.42f);
+                    ? pos + new Vector3(-0.02f, 0.64f, 0.28f)
+                    : pos + new Vector3(0.10f + nodSway, 0.72f, 0.32f);
 
                 DrawScaledSeatedPerson(
                     pos: pos,
@@ -301,13 +289,13 @@ partial class Props
                     scale: Ch2NpcScale
                 );
 
-                Raylib.DrawCube(pos + new Vector3(0f, 0.58f, 0.20f), 0.22f, 0.22f, 0.14f, new Color(28, 32, 38, 255));
+                Raylib.DrawCube(pos + new Vector3(0f, 0.42f, 0.14f), 0.16f, 0.16f, 0.10f, new Color(28, 32, 38, 255));
 
                 if (linhPhoneOn)
                 {
-                    Vector3 phonePos = pos + new Vector3(-0.02f, 0.80f, 0.28f);
-                    Raylib.DrawCube(phonePos, 0.07f, 0.12f, 0.01f, new Color(190, 225, 255, 255));
-                    Raylib.DrawSphere(phonePos + new Vector3(0f, 0.03f, -0.03f), 0.11f, new Color(160, 210, 255, 38));
+                    Vector3 phonePos = pos + new Vector3(-0.02f, 0.56f, 0.20f);
+                    Raylib.DrawCube(phonePos, 0.05f, 0.09f, 0.01f, new Color(190, 225, 255, 255));
+                    Raylib.DrawSphere(phonePos + new Vector3(0f, 0.02f, -0.02f), 0.08f, new Color(160, 210, 255, 38));
                 }
             }
             else
@@ -322,7 +310,7 @@ partial class Props
                     hair: new Color(34, 24, 20, 255),
                     isFemale: true,
                     isRaincoatEntity: false,
-                    scale: Ch2NpcScale
+                    scale: 0.68f
                 );
             }
         }
@@ -336,7 +324,6 @@ partial class Props
         bool lightsOn,
         bool isIllusionMode)
     {
-        // Giai đoạn 1 (23:30 - 23:37): Thực thể bước lên cửa trước và lầm lũi đi dọc lối đi ngang qua Tú
         if (!isIllusionMode && (entityState.Mode == Program.Ch2TransitMode.DoorStep || entityState.Mode == Program.Ch2TransitMode.WalkingAisle))
         {
             Vector3 walkPos = new(entityState.Pos.X, floorY, entityState.Pos.Z);
@@ -349,16 +336,15 @@ partial class Props
                 hair: new Color(14, 18, 22, 255),
                 isFemale: false,
                 isRaincoatEntity: true,
-                scale: 0.84f
+                scale: 0.72f
             );
             return;
         }
 
-        // Giai đoạn 2 (23:37 - 00:00): Ngồi im lìm cúi gằm mặt ở băng ghế sau lưng Tú
         if (!isIllusionMode && entityZ > -6.0f)
         {
             Vector3 seatPos = new(0.0f, floorY + Ch2SeatSinkOffset, entityZ);
-            Vector3 lookDown = seatPos + new Vector3(0f, 0.78f, 0.55f);
+            Vector3 lookDown = seatPos + new Vector3(0f, 0.56f, 0.40f);
             DrawScaledSeatedPerson(
                 pos: seatPos,
                 yawDeg: 0f,
@@ -372,7 +358,6 @@ partial class Props
             return;
         }
 
-        // Giai đoạn 3 (00:01+): Biến dạng thành thực thể ma quái truy đuổi dọc lối đi giữa xe
         float proximity = Math.Clamp((entityZ - (-26.0f)) / (-3.65f - (-26.0f)), 0f, 1f);
         float lunge = proximity * 0.85f;
         float twitch = 0.35f + proximity * 1.15f;
@@ -389,7 +374,6 @@ partial class Props
             brightness: bright
         );
 
-        // Hào quang tối mờ & điểm sáng nhỏ ở tầm mắt giúp nhận diện bóng dáng thực thể từ xa trong khoang tối
         if (lightsOn)
         {
             Raylib.DrawSphere(new Vector3(0f, floorY + 1.38f, entityZ + 0.08f), 0.22f, new Color(190, 215, 225, 26));
@@ -406,11 +390,14 @@ partial class Props
         bool isFemale,
         float scale)
     {
-        Vector3? localViewer = viewerPos.HasValue ? (viewerPos.Value - pos) / scale : null;
+        float scaleX = scale * 0.74f;
+        Vector3? localViewer = viewerPos.HasValue
+            ? new Vector3((viewerPos.Value.X - pos.X) / scaleX, (viewerPos.Value.Y - pos.Y) / scale, (viewerPos.Value.Z - pos.Z) / scale)
+            : null;
 
         Rlgl.PushMatrix();
         Rlgl.Translatef(pos.X, pos.Y, pos.Z);
-        Rlgl.Scalef(scale, scale, scale);
+        Rlgl.Scalef(scaleX, scale, scale);
         DrawSeatedPerson(
             pos: Vector3.Zero,
             yawDeg: yawDeg,
@@ -443,15 +430,12 @@ partial class Props
         Rlgl.Rotatef(yawDeg, 0f, 1f, 0f);
         Rlgl.Scalef(scale, scale, scale);
 
-        // Hai chân bước đi
         Raylib.DrawCube(new Vector3(-0.10f, 0.42f, swing * 0.45f), 0.13f, 0.82f, 0.14f, pants);
         Raylib.DrawCube(new Vector3(0.10f, 0.42f, -swing * 0.45f), 0.13f, 0.82f, 0.14f, pants);
 
-        // Thân người (hoặc áo mưa dài trùm gối nếu là thực thể 23:30)
         if (isRaincoatEntity)
         {
             Raylib.DrawCube(new Vector3(0f, 0.96f, 0f), 0.46f, 1.06f, 0.28f, shirt);
-            // Mũ trùm áo mưa che kín khuôn mặt
             Raylib.DrawCube(new Vector3(0f, 1.56f, -0.02f), 0.28f, 0.28f, 0.28f, shirt);
             Raylib.DrawCube(new Vector3(0f, 1.54f, 0.10f), 0.20f, 0.20f, 0.06f, new Color(8, 10, 12, 255));
         }
@@ -459,7 +443,6 @@ partial class Props
         {
             float torsoW = isFemale ? 0.36f : 0.42f;
             Raylib.DrawCube(new Vector3(0f, 1.12f, 0f), torsoW, 0.62f, 0.22f, shirt);
-            // Đầu & tóc
             Raylib.DrawSphere(new Vector3(0f, 1.56f, 0f), 0.12f, skin);
             Raylib.DrawSphere(new Vector3(0f, 1.59f, -0.02f), 0.125f, hair);
             if (isFemale)
@@ -468,7 +451,6 @@ partial class Props
             }
         }
 
-        // Hai tay đánh nhẹ theo nhịp bước
         Raylib.DrawCube(new Vector3(-0.25f, 1.10f, -swing * 0.35f), 0.10f, 0.56f, 0.11f, shirt);
         Raylib.DrawCube(new Vector3(0.25f, 1.10f, swing * 0.35f), 0.10f, 0.56f, 0.11f, shirt);
 
