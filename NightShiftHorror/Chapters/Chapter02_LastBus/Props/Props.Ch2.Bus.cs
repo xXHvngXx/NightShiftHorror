@@ -364,8 +364,14 @@ partial class Props
         float scream = Math.Clamp((proximity - 0.45f) / 0.55f, 0f, 1f);
         float bright = lightsOn ? (0.78f + proximity * 0.22f) : 0.14f;
 
+        // Hạ tỷ lệ theo chiều cao khoang xe .glb để đầu không đụng trần và lộ rõ khuôn mặt
+        const float entityScale = 0.74f;
+        Rlgl.PushMatrix();
+        Rlgl.Translatef(0f, floorY + 0.01f, entityZ);
+        Rlgl.Scalef(entityScale, entityScale, entityScale);
+
         GhostModel.Draw(
-            pos: new Vector3(0f, floorY + 0.02f, entityZ),
+            pos: Vector3.Zero,
             yawDeg: 0f,
             time: time,
             lungeProgress: lunge,
@@ -374,9 +380,11 @@ partial class Props
             brightness: bright
         );
 
+        Rlgl.PopMatrix();
+
         if (lightsOn)
         {
-            Raylib.DrawSphere(new Vector3(0f, floorY + 1.38f, entityZ + 0.08f), 0.22f, new Color(190, 215, 225, 26));
+            Raylib.DrawSphere(new Vector3(0f, floorY + 1.05f, entityZ + 0.08f), 0.20f, new Color(190, 215, 225, 26));
         }
     }
 

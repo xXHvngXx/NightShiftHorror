@@ -762,13 +762,23 @@ partial class Program
             Rlgl.DisableBackfaceCulling();
         }
 
+        // Lượt 1: Vẽ toàn bộ chi tiết ĐỤC — luôn ép Alpha = 255 để không bị lây độ trong suốt từ kính
         for (int i = 0; i < homeBusModel.MeshCount; i++)
         {
             if (i < homeBusGlassMeshes.Length && homeBusGlassMeshes[i]) continue;
+
             int matIdx = homeBusModel.MeshMaterial[i];
+            Color origCol = homeBusModel.Materials[matIdx].Maps[(int)MaterialMapIndex.Albedo].Color;
+
+            homeBusModel.Materials[matIdx].Maps[(int)MaterialMapIndex.Albedo].Color =
+                new Color(origCol.R, origCol.G, origCol.B, (byte)255);
+
             Raylib.DrawMesh(homeBusModel.Meshes[i], homeBusModel.Materials[matIdx], homeBusModel.Transform);
+
+            homeBusModel.Materials[matIdx].Maps[(int)MaterialMapIndex.Albedo].Color = origCol;
         }
 
+        // Lượt 2: Vẽ riêng các tấm KÍNH và hoàn trả màu Material gốc ngay lập tức
         Rlgl.DisableDepthMask();
         Rlgl.DisableBackfaceCulling();
         Color glassTint = insideView ? new Color(170, 205, 230, 24) : new Color(95, 130, 160, 115);
@@ -776,9 +786,15 @@ partial class Program
         for (int i = 0; i < homeBusModel.MeshCount; i++)
         {
             if (i >= homeBusGlassMeshes.Length || !homeBusGlassMeshes[i]) continue;
+
             int matIdx = homeBusModel.MeshMaterial[i];
+            Color origCol = homeBusModel.Materials[matIdx].Maps[(int)MaterialMapIndex.Albedo].Color;
+
             homeBusModel.Materials[matIdx].Maps[(int)MaterialMapIndex.Albedo].Color = glassTint;
             Raylib.DrawMesh(homeBusModel.Meshes[i], homeBusModel.Materials[matIdx], homeBusModel.Transform);
+
+            // Khôi phục màu gốc để không làm trong suốt các mesh khác dùng chung Material
+            homeBusModel.Materials[matIdx].Maps[(int)MaterialMapIndex.Albedo].Color = origCol;
         }
 
         Rlgl.EnableBackfaceCulling();
