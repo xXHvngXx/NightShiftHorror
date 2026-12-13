@@ -16,6 +16,11 @@ partial class Program
     static Sound motorbikeEngineSound;
     static Sound motorbikeHornSound;
 
+    static Music ch2HorrorBgm;
+    static bool ch2HorrorBgmLoaded = false;
+    static float ch2HorrorVolCurrent = 0.35f;
+    static float ch2HorrorPitchCurrent = 1.0f;
+
     static void InitAudio()
     {
         cafeAmbience = CreateCafeAmbienceSound();
@@ -32,6 +37,18 @@ partial class Program
         motorbikeEngineSound = CreateMotorbikeEngineSound();
         motorbikeHornSound = CreateMotorbikeHornSound();
 
+        string ch2HorrorPath = Path.Combine("Assets", "Audio", "2019-06-09_-_Fear_-_David_Fesliyan.mp3");
+        if (!File.Exists(ch2HorrorPath))
+        {
+            ch2HorrorPath = Path.Combine(AppContext.BaseDirectory, "Assets", "Audio", "2019-06-09_-_Fear_-_David_Fesliyan.mp3");
+        }
+        if (File.Exists(ch2HorrorPath))
+        {
+            ch2HorrorBgm = Raylib.LoadMusicStream(ch2HorrorPath);
+            ch2HorrorBgm.Looping = true;
+            ch2HorrorBgmLoaded = true;
+        }
+
         Raylib.SetSoundVolume(footstepSound, 0.75f);
         Raylib.SetSoundVolume(voiceStaticSound, 0.35f);
         Raylib.SetSoundVolume(phoneRingSound, 0.55f);
@@ -45,8 +62,91 @@ partial class Program
         Raylib.SetSoundVolume(motorbikeHornSound, 0.55f);
     }
 
+    static void StartCh2HorrorBgm()
+    {
+        if (!ch2HorrorBgmLoaded) return;
+        if (!Raylib.IsMusicStreamPlaying(ch2HorrorBgm))
+        {
+            ch2HorrorVolCurrent = 0.40f;
+            ch2HorrorPitchCurrent = 1.0f;
+            Raylib.SeekMusicStream(ch2HorrorBgm, 0f);
+            Raylib.SetMusicVolume(ch2HorrorBgm, ch2HorrorVolCurrent);
+            Raylib.SetMusicPitch(ch2HorrorBgm, ch2HorrorPitchCurrent);
+            Raylib.PlayMusicStream(ch2HorrorBgm);
+        }
+    }
+
+    static void UpdateCh2HorrorBgm(
+        float dt,
+        float threatNorm,
+        bool isLookingBack,
+        bool lightsOff,
+        bool fakeCallActive,
+        bool isResting)
+    {
+        if (!ch2HorrorBgmLoaded) return;
+        if (!Raylib.IsMusicStreamPlaying(ch2HorrorBgm))
+        {
+            StartCh2HorrorBgm();
+        }
+
+        Raylib.UpdateMusicStream(ch2HorrorBgm);
+
+        float clampedThreat = Math.Clamp(threatNorm, 0f, 1f);
+        bool entityFrozen = isLookingBack && !lightsOff;
+
+        float targetVol;
+        float targetPitch;
+
+        if (isResting)
+        {
+            targetVol = 0.28f;
+            targetPitch = 0.96f;
+        }
+        else if (fakeCallActive)
+        {
+            targetVol = 0.24f;
+            targetPitch = 1.02f;
+        }
+        else if (entityFrozen)
+        {
+            // Đèn đỏ: nhìn trực diện giữ chân thực thể -> nhịp căng đều, chắc
+            targetVol = 0.44f + 0.34f * clampedThreat;
+            targetPitch = 1.00f + 0.03f * clampedThreat;
+        }
+        else
+        {
+            // Đèn xanh / tắt đèn: thực thể đang áp sát -> nhạc dồn dập và méo cao dần
+            targetVol = 0.52f + 0.38f * clampedThreat;
+            targetPitch = 1.03f + 0.11f * clampedThreat;
+        }
+
+        float smooth = 1f - MathF.Exp(-5.5f * dt);
+        ch2HorrorVolCurrent += (targetVol - ch2HorrorVolCurrent) * smooth;
+        ch2HorrorPitchCurrent += (targetPitch - ch2HorrorPitchCurrent) * smooth;
+
+        Raylib.SetMusicVolume(ch2HorrorBgm, Math.Clamp(ch2HorrorVolCurrent, 0f, 1f));
+        Raylib.SetMusicPitch(ch2HorrorBgm, Math.Clamp(ch2HorrorPitchCurrent, 0.85f, 1.25f));
+    }
+
+    static void StopCh2HorrorBgm()
+    {
+        if (!ch2HorrorBgmLoaded) return;
+        if (Raylib.IsMusicStreamPlaying(ch2HorrorBgm))
+        {
+            Raylib.StopMusicStream(ch2HorrorBgm);
+        }
+    }
+
     static void UnloadAudio()
     {
+        if (ch2HorrorBgmLoaded)
+        {
+            StopCh2HorrorBgm();
+            Raylib.UnloadMusicStream(ch2HorrorBgm);
+            ch2HorrorBgmLoaded = false;
+        }
+
         Raylib.UnloadSound(cafeAmbience);
         Raylib.UnloadSound(footstepSound);
         Raylib.UnloadSound(voiceStaticSound);

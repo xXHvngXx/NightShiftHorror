@@ -146,9 +146,9 @@ partial class Program
                 Raylib.ToggleBorderlessWindowed();
             }
 
-            // Chặn mở Pause Menu khi đang ở Loading Screen (-3) hoặc Home Screen (-2)
+            // Chặn mở Pause Menu khi đang ở Loading Screen (-3), Home Screen (-2) hoặc Dev Scenes
             bool ch2Ended = activeChapter == 2 && ch2Ending != Ch2Ending.None;
-            if (gameScene > -2 && !gameEnded && !ch2Ended && !jumpscareActive && Raylib.IsKeyPressed(KeyboardKey.Escape))
+            if (gameScene > -2 && !gameEnded && !ch2Ended && !jumpscareActive && !devGhostTalkActive && !devHomeArrivalActive && Raylib.IsKeyPressed(KeyboardKey.Escape))
             {
                 TogglePauseMenu(!isPaused);
             }
@@ -165,9 +165,23 @@ partial class Program
                 continue;
             }
 
-            if (activeChapter == 1)
+            if (activeChapter == 1 && gameScene >= 0 && !devGhostTalkActive && !devHomeArrivalActive)
             {
                 HandleEndingDevShortcuts();
+            }
+
+            HandleDevGhostEncounterShortcut();
+            if (devGhostTalkActive)
+            {
+                UpdateAndDrawDevGhostTalkScene(dt);
+                continue;
+            }
+
+            HandleDevHomeArrivalShortcut();
+            if (devHomeArrivalActive)
+            {
+                UpdateAndDrawDevHomeArrivalScene(dt);
+                continue;
             }
 
             if (gameScene == -2)
@@ -211,6 +225,7 @@ partial class Program
 
         if (homeBusModelLoaded) Raylib.UnloadModel(homeBusModel);
         if (homeTargetLoaded) Raylib.UnloadRenderTexture(homeSceneTarget);
+        if (devLowScreechLoaded && devLowScreechSound.FrameCount > 0) Raylib.UnloadSound(devLowScreechSound);
         Props.UnloadFaceTextures();
         Props.UnloadWorldTextures();
         GhostModel.Unload();
@@ -218,6 +233,7 @@ partial class Program
         Raylib.UnloadRenderTexture(sceneTarget);
         Raylib.UnloadFont(viFont);
         UnloadAudio();
+        UnloadDevGhostTalkResources();
         Raylib.CloseAudioDevice();
         UnloadCustomModels();
         Raylib.CloseWindow();

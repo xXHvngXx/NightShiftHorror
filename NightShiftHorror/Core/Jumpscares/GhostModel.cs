@@ -15,6 +15,15 @@ public static class GhostModel
     static Vector3 autoPivotOffset = Vector3.Zero;
     static float normalizedHeight = 1.88f;
 
+    // Shader điều khiển giật riêng phần đầu/cổ cho model .glb
+    static Shader headJerkShader;
+    static bool headJerkShaderLoaded = false;
+    static int locNeckPivot = -1;
+    static int locNeckBlendHalf = -1;
+    static int locHeadRotRad = -1;
+    static Vector3 rawNeckPivot = Vector3.Zero;
+    static float rawNeckBlendHalf = 0.05f;
+
     /// <summary>Hệ số phóng to/thu nhỏ bổ sung cho model .glb (1.0 = chuẩn 1.88m).</summary>
     public static float ExternalScale = 1.0f;
 
@@ -73,6 +82,7 @@ public static class GhostModel
             if (externalLoaded)
             {
                 NormalizeExternalBounds();
+                InitHeadJerkShader();
             }
         }
     }
@@ -90,10 +100,115 @@ public static class GhostModel
         float centerX = (box.Min.X + box.Max.X) * 0.5f;
         float centerZ = (box.Min.Z + box.Max.Z) * 0.5f;
         autoPivotOffset = new Vector3(-centerX * autoBaseScale, -box.Min.Y * autoBaseScale, -centerZ * autoBaseScale);
+
+        // Nâng tâm xoay lên 85.8% chiều cao (sát chân hàm/cổ) và thu hẹp vùng chuyển tiếp để không kéo vai
+        rawNeckPivot = new Vector3(centerX, box.Min.Y + rawHeight * 0.858f, centerZ);
+        rawNeckBlendHalf = rawHeight * 0.020f;
+    }
+
+    static void InitHeadJerkShader()
+    {
+        if (headJerkShaderLoaded) return;
+
+        const string vs = @"
+#version 330
+in vec3 vertexPosition;
+in vec2 vertexTexCoord;
+in vec3 vertexNormal;
+in vec4 vertexColor;
+
+out vec2 fragTexCoord;
+out vec4 fragColor;
+
+uniform mat4 mvp;
+uniform vec3 neckPivot;
+uniform float neckBlendHalf;
+uniform vec3 headRotRad;
+
+mat3 rotX(float a) {
+    float c = cos(a), s = sin(a);
+    return mat3(1.0, 0.0, 0.0,
+                0.0,   c,  -s,
+                0.0,   s,   c);
+}
+
+mat3 rotY(float a) {
+    float c = cos(a), s = sin(a);
+    return mat3(  c, 0.0,   s,
+                0.0, 1.0, 0.0,
+                 -s, 0.0,   c);
+}
+
+mat3 rotZ(float a) {
+    float c = cos(a), s = sin(a);
+    return mat3(  c,  -s, 0.0,
+                  s,   c, 0.0,
+                0.0, 0.0, 1.0);
+}
+
+void main()
+{
+    vec3 pos = vertexPosition;
+    float w = smoothstep(neckPivot.y - neckBlendHalf, neckPivot.y + neckBlendHalf, pos.y);
+    if (w > 0.0001)
+    {
+        vec3 rel = pos - neckPivot;
+        mat3 r = rotY(headRotRad.y * w) * rotZ(headRotRad.z * w) * rotX(headRotRad.x * w);
+        pos = neckPivot + r * rel;
+    }
+
+    fragTexCoord = vertexTexCoord;
+    fragColor = vertexColor;
+    gl_Position = mvp * vec4(pos, 1.0);
+}
+";
+
+        const string fs = @"
+#version 330
+in vec2 fragTexCoord;
+in vec4 fragColor;
+
+uniform sampler2D texture0;
+uniform vec4 colDiffuse;
+
+out vec4 finalColor;
+
+void main()
+{
+    vec4 texelColor = texture(texture0, fragTexCoord);
+    finalColor = texelColor * colDiffuse * fragColor;
+}
+";
+
+        headJerkShader = Raylib.LoadShaderFromMemory(vs, fs);
+        if (headJerkShader.Id > 0)
+        {
+            locNeckPivot = Raylib.GetShaderLocation(headJerkShader, "neckPivot");
+            locNeckBlendHalf = Raylib.GetShaderLocation(headJerkShader, "neckBlendHalf");
+            locHeadRotRad = Raylib.GetShaderLocation(headJerkShader, "headRotRad");
+
+            Raylib.SetShaderValue(headJerkShader, locNeckPivot, rawNeckPivot, ShaderUniformDataType.Vec3);
+            Raylib.SetShaderValue(headJerkShader, locNeckBlendHalf, rawNeckBlendHalf, ShaderUniformDataType.Float);
+            Raylib.SetShaderValue(headJerkShader, locHeadRotRad, Vector3.Zero, ShaderUniformDataType.Vec3);
+
+            unsafe
+            {
+                for (int i = 0; i < externalModel.MaterialCount; i++)
+                {
+                    externalModel.Materials[i].Shader = headJerkShader;
+                }
+            }
+            headJerkShaderLoaded = true;
+        }
     }
 
     public static void Unload()
     {
+        if (headJerkShaderLoaded)
+        {
+            Raylib.UnloadShader(headJerkShader);
+            headJerkShaderLoaded = false;
+        }
         if (externalLoaded)
         {
             Raylib.UnloadModel(externalModel);
@@ -276,10 +391,11 @@ public static class GhostModel
     }
 
     // =====================================================================
-    //  VẼ MODEL NGOÀI (.GLB) - DOUBLE-SIDED CHỐNG XUYÊN THẤU + HỌA TIẾT KINH DỊ
+    //  VẼ MODEL NGOÀI (.GLB) - DOUBLE-SIDED + GIẬT KHỚP ĐẦU RIÊNG BIỆT
     // =====================================================================
     static void DrawExternalGhost(Vector3 pos, float yawDeg, float time, float lunge,
-                                  float twitch, float scream, float bright)
+                                  float twitch, float scream, float bright,
+                                  float headTiltDeg, float headPitchDeg, float headYawDeg)
     {
         float snap = MathF.Floor(time * 22f) / 22f;
         float sway = ComputeBodySway(time, twitch);
@@ -287,7 +403,18 @@ public static class GhostModel
         float twitchRoll = MathF.Sin(snap * 59f) * (1.2f + 2.5f * lunge) * twitch;
         float finalScale = autoBaseScale * ExternalScale;
 
-        // Tắt Backface Culling để hiển thị đủ 2 mặt polygon của model .glb, tránh bị xuyên thấu rỗng ruột
+        // Cập nhật góc xoay riêng cho khớp đầu trong shader (trong local space của .glb, +X là hướng mặt)
+        if (headJerkShaderLoaded)
+        {
+            const float deg2Rad = MathF.PI / 180f;
+            Vector3 headRad = new(
+                headTiltDeg * deg2Rad,   // Nghiêng đầu sang trái/phải quanh trục hướng mặt (+X)
+                headYawDeg * deg2Rad,    // Lắc mặt trái/phải quanh trục đứng (+Y)
+                -headPitchDeg * deg2Rad  // Gập/ngửa cằm quanh trục ngang (+Z)
+            );
+            Raylib.SetShaderValue(headJerkShader, locHeadRotRad, headRad, ShaderUniformDataType.Vec3);
+        }
+
         Rlgl.DisableBackfaceCulling();
 
         // 1. Vẽ model .glb chính với màu sắc & độ sáng đồng bộ đèn chớp
@@ -307,7 +434,7 @@ public static class GhostModel
         Raylib.DrawModelEx(externalModel, Vector3.Zero, Vector3.UnitY, 0f, new Vector3(finalScale), mainTint);
         Rlgl.PopMatrix();
 
-        // 2. Bóng mờ giật hình đỏ/xanh (chỉ bật khi đang hét đỉnh điểm để không che mặt lúc tiếp cận)
+        // 2. Bóng mờ giật hình đỏ/xanh (chỉ bật khi đang hét đỉnh điểm)
         float afterimage = twitch * scream;
         if (afterimage > 0.65f && bright > 0.25f)
         {
@@ -328,7 +455,6 @@ public static class GhostModel
             }
         }
 
-        // Bật lại Backface Culling cho phần còn lại của game
         Rlgl.EnableBackfaceCulling();
 
         // 3. Khói đen quẩn dưới chân
@@ -342,7 +468,7 @@ public static class GhostModel
         DrawGroundAndSmoke(time);
         Rlgl.PopMatrix();
 
-        // 4. Tùy chọn ánh mắt đỏ (bấm G trong F9 để bật/tắt)
+        // 4. Tùy chọn ánh mắt đỏ
         if (ExternalEyeGlow)
         {
             Vector3 faceWorld = GetLiveFaceWorld(pos, yawDeg, time, lunge, twitch);
@@ -363,7 +489,7 @@ public static class GhostModel
     }
 
     // =====================================================================
-    //  FALLBACK PROCEDURAL (Giữ nguyên bên dưới)
+    //  FALLBACK PROCEDURAL
     // =====================================================================
     static void ShadedBlob(Vector3 c, Vector3 r, Color col, int rings = 8, int slices = 12, float shade = 0.45f)
     {
@@ -478,7 +604,8 @@ public static class GhostModel
     }
 
     public static void Draw(Vector3 pos, float yawDeg, float time, float lungeProgress = 0f,
-                            float twitchIntensity = 1f, float screamAmount = -1f, float brightness = 1f)
+                            float twitchIntensity = 1f, float screamAmount = -1f, float brightness = 1f,
+                            float headTiltDeg = 0f, float headPitchDeg = 0f, float headYawDeg = 0f)
     {
         EnsureLoaded();
 
@@ -489,7 +616,7 @@ public static class GhostModel
 
         if (externalLoaded)
         {
-            DrawExternalGhost(pos, yawDeg, time, lunge, twitch, scream, bright);
+            DrawExternalGhost(pos, yawDeg, time, lunge, twitch, scream, bright, headTiltDeg, headPitchDeg, headYawDeg);
             return;
         }
 
@@ -501,6 +628,9 @@ public static class GhostModel
         gTint = Vector3.One;
 
         Pose k = BuildPose(lunge, lunge, time, twitch, true);
+        k.HeadRoll += headTiltDeg;
+        k.HeadPitch += headPitchDeg;
+        k.HeadYaw += headYawDeg;
 
         Rlgl.PushMatrix();
         Rlgl.Translatef(pos.X + sway, pos.Y, pos.Z);

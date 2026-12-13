@@ -37,6 +37,7 @@ partial class Program
         {
             Raylib.StopMusicStream(homeBgm);
         }
+        StopCh2HorrorBgm();
 
         activeChapter = 2;
         ResetChapter2Story();
@@ -99,12 +100,14 @@ partial class Program
     {
         if (ch2Ending != Ch2Ending.None)
         {
+            StopCh2HorrorBgm();
             UpdateAndDrawCh2EndingScreen(dt);
             return;
         }
 
         if (ch2JumpscareActive)
         {
+            StopCh2HorrorBgm();
             UpdateAndDrawCh2Jumpscare(dt);
             return;
         }
@@ -264,12 +267,29 @@ partial class Program
                 || ch2CurrentAct == Ch2Act.IllusionShift || ch2CurrentAct == Ch2Act.SurvivalTiming)
             && Raylib.IsKeyPressed(KeyboardKey.Space))
         {
+            StopCh2HorrorBgm();
             ch2Ending = Ch2Ending.PanicJumpOff;
             return;
         }
 
         UpdateCh2SurvivalMechanic(dt);
         if (ch2JumpscareActive) return;
+
+        // Cập nhật nhạc nền kinh dị trong khúc ảo giác & sinh tồn cầm chân ma
+        if (ch2CurrentAct == Ch2Act.IllusionShift || ch2CurrentAct == Ch2Act.SurvivalTiming)
+        {
+            float threatNorm = ch2CurrentAct == Ch2Act.IllusionShift
+                ? 0.25f
+                : Math.Clamp((ch2EntityZ - (-24.0f)) / (-3.65f - (-24.0f)), 0f, 1f);
+            UpdateCh2HorrorBgm(
+                dt: dt,
+                threatNorm: threatNorm,
+                isLookingBack: ch2PeekAmount > 0.65f,
+                lightsOff: ch2LightsFlickerOff,
+                fakeCallActive: ch2FakeCallActive,
+                isResting: ch2WaveRestTimer > 0f
+            );
+        }
 
         // Hiệu ứng co dãn chiều sâu khoang xe buýt
         float targetIllusion = ch2CurrentAct == Ch2Act.SurvivalTiming ? 1f : 0f;
@@ -823,6 +843,7 @@ partial class Program
             ch2StopIndex = 6; // 00:00: Trạm Không Tên // KM 09
             ch2LightsFlickerOff = true;
             ch2FlickerDuration = 0.55f;
+            StartCh2HorrorBgm();
             TriggerCh2InnerThought(
                 HT("The radio died! That smell of canal mud is right behind my neck—hold Right-Click!",
                    "Đài FM tắt phụt rồi! Mùi bùn kênh nồng nặc ngay sau gáy—giữ Chuột Phải ngoái lại mau!"),
@@ -1040,6 +1061,7 @@ partial class Program
         // Hoàn thành Đợt 2 -> Về tới Bến Xe Ngoại Ô
         else if (ch2SurvivalWave == 2 && ch2SurvivalTimer >= Ch2Wave2Duration)
         {
+            StopCh2HorrorBgm();
             TransitionCh2Act(Ch2Act.FinalArrival);
             ch2StopIndex = 7;
             ch2RaincoatBoarded = false;
@@ -1059,6 +1081,7 @@ partial class Program
     // === JUMPSCARE CẬN CẢNH 1.8S (TẬN DỤNG JumpscareSystem.cs) ===
     static void StartCh2Jumpscare()
     {
+        StopCh2HorrorBgm();
         EnsureJumpscareTarget();
         ch2JumpscareActive = true;
         ch2JumpscareTimer = 0f;
