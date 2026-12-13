@@ -43,7 +43,7 @@ partial class Program
     static bool calledRealDung = false;
     static int greetedCount = 0;
 
-    static int gameScene = -2;
+    static int gameScene = -3;
     static int activeChapter = 1;
     static int cafeIndex = 0;
     static int cafeSubStep = 0;
@@ -130,31 +130,10 @@ partial class Program
         Raylib.SetWindowPosition(0, 0);
         Raylib.SetWindowSize(ScreenWidth, ScreenHeight);
 
-        LoadCustomModels();
-        GhostModel.EnsureLoaded();
         DisableIme();
-
         Raylib.InitAudioDevice();
         Raylib.SetTargetFPS(60);
         Raylib.EnableCursor();
-
-        sceneTarget = Raylib.LoadRenderTexture(ScreenWidth, ScreenHeight);
-        Raylib.SetTextureFilter(sceneTarget.Texture, TextureFilter.Bilinear);
-
-        Props.LoadFaceTextures();
-        Props.LoadWorldTextures();
-
-        string viChars =
-            " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~•" +
-            "ÀÁÂÃÈÉÊÌÍÒÓÔÕÙÚÝàáâãèéêìíòóôõùúýĂăĐđĨĩŨũƠơƯư" +
-            "ẠạẢảẤấẦầẨẩẪẫẬậẮắẰằẲẳẴẵẶặẸẹẺẻẼẽẾếỀềỂểỄễỆệỈỉỊịỌọỎỏỐốỒồỔổỖỗỘộỚớỜờỞởỠỡỢợỤụỦủỨứỪừỬửỮữỰựỲỳỴỵỶỷỸỹ";
-
-        int[] codepoints = viChars.Select(c => (int)c).Distinct().ToArray();
-        viFont = Raylib.LoadFontEx(@"C:\Windows\Fonts\segoeui.ttf", 26, codepoints, codepoints.Length);
-        Raylib.SetTextureFilter(viFont.Texture, TextureFilter.Bilinear);
-
-        InitAudio();
-        UpdateFirstPersonLook(cafeSeatPos);
 
         while (!Raylib.WindowShouldClose())
         {
@@ -167,10 +146,9 @@ partial class Program
                 Raylib.ToggleBorderlessWindowed();
             }
 
-            bool shiftHeld = Raylib.IsKeyDown(KeyboardKey.LeftShift) || Raylib.IsKeyDown(KeyboardKey.RightShift);
-
+            // Chặn mở Pause Menu khi đang ở Loading Screen (-3) hoặc Home Screen (-2)
             bool ch2Ended = activeChapter == 2 && ch2Ending != Ch2Ending.None;
-            if (gameScene != -2 && !gameEnded && !ch2Ended && !jumpscareActive && Raylib.IsKeyPressed(KeyboardKey.Escape))
+            if (gameScene > -2 && !gameEnded && !ch2Ended && !jumpscareActive && Raylib.IsKeyPressed(KeyboardKey.Escape))
             {
                 TogglePauseMenu(!isPaused);
             }
@@ -178,6 +156,12 @@ partial class Program
             if (isPaused)
             {
                 if (UpdateAndDrawPauseMenu()) break;
+                continue;
+            }
+
+            if (gameScene == -3)
+            {
+                if (UpdateAndDrawBootLoadingScreen(dt)) break;
                 continue;
             }
 
@@ -225,6 +209,8 @@ partial class Program
             UpdateAndDrawStoreGameplay(dt);
         }
 
+        if (homeBusModelLoaded) Raylib.UnloadModel(homeBusModel);
+        if (homeTargetLoaded) Raylib.UnloadRenderTexture(homeSceneTarget);
         Props.UnloadFaceTextures();
         Props.UnloadWorldTextures();
         GhostModel.Unload();

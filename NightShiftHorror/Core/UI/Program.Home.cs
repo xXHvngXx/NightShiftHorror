@@ -3,7 +3,7 @@ using Raylib_cs;
 
 partial class Program
 {
-    const string HomeVersion = "v1.75";
+    const string HomeVersion = "v2.1";
 
     static int homeSelection = 0;
     static int homeSubMenu = 0;
@@ -240,6 +240,43 @@ partial class Program
         }
     }
 
+    static void UpdateHomeBgmPanicEffect(float time)
+    {
+        if (!homeBgmLoaded) return;
+
+        float panic = (homeSubMenu == 0) ? SmoothStep01(menuHoverAnim[3]) : 0f;
+        float baseVol = Math.Clamp(homeMusicVolume, 0f, 1f);
+
+        if (panic <= 0.001f)
+        {
+            Raylib.SetMusicPitch(homeBgm, 1.0f);
+            Raylib.SetMusicVolume(homeBgm, baseVol);
+            return;
+        }
+
+        // Băng VHS bị kéo ghì + rung méo tần số mạnh khiến tiếng piano nhòe đục
+        float wow = MathF.Sin(time * 13.5f) * 0.12f
+                  + MathF.Sin(time * 31.0f) * 0.075f
+                  + MathF.Cos(time * 59.0f) * 0.045f;
+        float pitch = 1.0f - (0.28f * panic) + (wow * panic);
+
+        // Chập chờn tín hiệu âm lượng + pha tạp âm rè nhẹ
+        float flutter = 0.55f + 0.45f * MathF.Sin(time * 27.0f) * MathF.Cos(time * 43.0f);
+        float duck = 1.0f - (0.48f * panic);
+        float targetVol = baseVol * duck * (1.0f - panic + panic * flutter);
+
+        Raylib.SetMusicPitch(homeBgm, Math.Clamp(pitch, 0.45f, 1.25f));
+        Raylib.SetMusicVolume(homeBgm, Math.Clamp(targetVol, 0f, 1f));
+
+        if (panic > 0.35f && !Raylib.IsSoundPlaying(voiceStaticSound))
+        {
+            float staticVol = Math.Clamp(homeSfxVolume * 0.22f * panic, 0f, 0.35f);
+            Raylib.SetSoundVolume(voiceStaticSound, staticVol);
+            Raylib.SetSoundPitch(voiceStaticSound, 0.62f + 0.25f * MathF.Sin(time * 19f));
+            Raylib.PlaySound(voiceStaticSound);
+        }
+    }
+
     static float HomeGlitchFor(int target)
         => (homeGlitchTimer > 0f && homeGlitchTarget == target) ? 1f : 0f;
 
@@ -262,10 +299,10 @@ partial class Program
 
         string[] titlePaths =
         [
-            @"C:\Windows\Fonts\segoeuib.ttf",
-            @"C:\Windows\Fonts\arialbd.ttf",
+            @"C:\Windows\Fonts\seguisb.ttf",
             @"C:\Windows\Fonts\tahomabd.ttf",
-            @"C:\Windows\Fonts\bahnschrift.ttf"
+            @"C:\Windows\Fonts\segoeuib.ttf",
+            @"C:\Windows\Fonts\arialbd.ttf"
         ];
         string titlePath = titlePaths.FirstOrDefault(File.Exists) ?? "";
         homeTitleFont = titlePath != ""
@@ -375,24 +412,172 @@ partial class Program
         }
     }
 
+    static void DrawHorrorBlockTitle(Font font, string text, float x, float y, float size, float spacing,
+                                     Color faceCol, Color deepCol, float alpha, float time,
+                                     float glitch, int seed, int depthLayers = 4, bool withDrips = true)
+    {
+        if (alpha <= 0.01f || string.IsNullOrEmpty(text)) return;
+
+        Vector2 bounds = Raylib.MeasureTextEx(font, text, size, spacing);
+
+        float jitterX = 0f;
+        float jitterY = 0f;
+        if (glitch > 0.01f)
+        {
+            jitterX = ((HomeHash(seed, 19) % 11) - 5) * 0.9f * glitch;
+            jitterY = ((HomeHash(seed, 23) % 7) - 3) * 0.6f * glitch;
+        }
+        float bx = x + jitterX;
+        float by = y + jitterY;
+
+        float ghostDx = MathF.Sin(time * 2.1f) * 3.0f + MathF.Sin(time * 7.4f) * 1.0f;
+        float ghostDy = MathF.Cos(time * 1.7f) * 1.8f - 1.4f;
+        Raylib.DrawTextEx(font, text, new Vector2(bx + ghostDx, by + ghostDy), size, spacing,
+            HC(180, 15, 30, 42f * alpha));
+
+        Raylib.DrawTextEx(font, text, new Vector2(bx + depthLayers + 3f, by + depthLayers + 4f), size, spacing,
+            HC(2, 2, 5, 180f * alpha));
+
+        for (int d = depthLayers; d >= 1; d--)
+        {
+            float t = (float)d / depthLayers;
+            Color layerCol = LerpCol(
+                HC(deepCol.R, deepCol.G, deepCol.B, 238f * alpha),
+                HC(12, 2, 4, 248f * alpha),
+                t * 0.80f
+            );
+            Raylib.DrawTextEx(font, text, new Vector2(bx + d * 0.95f, by + d * 1.05f), size, spacing, layerCol);
+        }
+
+        if (withDrips && bounds.X > 20f)
+        {
+            float[] anchors = [0.055f, 0.175f, 0.31f, 0.48f, 0.64f, 0.79f, 0.93f];
+            float baseLineY = by + bounds.Y * 0.81f;
+
+            for (int i = 0; i < anchors.Length; i++)
+            {
+                float dx = bx + bounds.X * anchors[i];
+                float maxLen = 10f + (HomeHash(i, 71) % 14);
+
+                float stainLen = 3.5f + (HomeHash(i, 37) % 5);
+                Raylib.DrawLineEx(
+                    new Vector2(dx, baseLineY - 1f),
+                    new Vector2(dx, baseLineY + stainLen),
+                    2.0f,
+                    HC(95, 6, 14, 185f * alpha)
+                );
+
+                float speed = 0.12f + (HomeHash(i, 13) % 7) * 0.012f;
+                float phase = (HomeHash(i, 29) % 100) * 0.01f;
+                float cycle = (time * speed + phase) % 1.0f;
+
+                float flowT = Math.Clamp(cycle / 0.78f, 0f, 1f);
+                float easeFlow = 1f - MathF.Pow(1f - flowT, 2.2f);
+                float fadeOut = cycle > 0.78f ? 1f - ((cycle - 0.78f) / 0.22f) : 1f;
+
+                float curLen = maxLen * easeFlow;
+                if (curLen > 1.2f && fadeOut > 0.02f)
+                {
+                    float a = 210f * fadeOut * alpha;
+                    Raylib.DrawLineEx(
+                        new Vector2(dx, baseLineY),
+                        new Vector2(dx, baseLineY + curLen * 0.65f),
+                        1.7f,
+                        HC(135, 10, 20, a)
+                    );
+                    Raylib.DrawLineEx(
+                        new Vector2(dx, baseLineY + curLen * 0.60f),
+                        new Vector2(dx, baseLineY + curLen),
+                        1.1f,
+                        HC(165, 14, 26, a)
+                    );
+
+                    float dropRadius = 1.1f + 0.75f * easeFlow;
+                    float dropOffsetY = cycle > 0.78f ? ((cycle - 0.78f) / 0.22f) * 6f : 0f;
+                    Raylib.DrawCircleV(
+                        new Vector2(dx, baseLineY + curLen + dropOffsetY),
+                        dropRadius,
+                        HC(185, 16, 30, a)
+                    );
+                }
+            }
+        }
+
+        Raylib.DrawTextEx(font, text, new Vector2(bx - 0.9f, by - 0.9f), size, spacing,
+            HC(255, 165, 175, 95f * alpha));
+
+        DrawVhsText(font, text, bx, by, size, spacing,
+            HC(faceCol.R, faceCol.G, faceCol.B, faceCol.A * alpha),
+            2.4f, glitch, seed);
+    }
+
     static void DrawHomeMenuItem(string label, float x, float y, float size, float ease, float press,
-                                 float alpha, float glitch, int seed)
+                                 float alpha, float glitch, int seed, bool isExitPanic = false, float time = 0f)
     {
         float shift = ease * 5f - press * 2f;
+        float panic = isExitPanic ? ease : 0f;
+
+        float jx = 0f;
+        float jy = 0f;
+        int animSeed = seed;
+        if (panic > 0.01f)
+        {
+            animSeed = (int)(time * 52f) + seed;
+            jx = (((HomeHash(animSeed, 31) % 100) / 50f) - 1f) * 3.4f * panic;
+            jy = (((HomeHash(animSeed, 47) % 100) / 50f) - 1f) * 2.1f * panic;
+        }
+
+        float drawX = x + shift + jx;
+        float drawY = y + jy;
 
         if (ease > 0.02f)
         {
             float side = size * 0.64f * (0.45f + 0.55f * ease);
-            float cy = y + size * 0.58f;
-            float mx = x - size * 1.32f + shift * 0.5f;
+            float cy = drawY + size * 0.58f;
+            float mx = x - size * 1.32f + shift * 0.5f + jx * 1.15f;
             float a = ease * alpha;
-            Raylib.DrawRectangleRec(new Rectangle(mx - 1.6f, cy - side * 0.5f, side, side), HC(60, 190, 255, 70 * a));
-            Raylib.DrawRectangleRec(new Rectangle(mx + 1.6f, cy - side * 0.5f, side, side), HC(255, 40, 90, 70 * a));
-            Raylib.DrawRectangleRec(new Rectangle(mx, cy - side * 0.5f, side, side), HC(255, 255, 255, 255 * a));
+
+            Color markerCol = panic > 0.01f
+                ? LerpCol(HC(255, 255, 255, 255 * a), HC(255, 20, 32, 255 * a), panic)
+                : HC(255, 255, 255, 255 * a);
+
+            Raylib.DrawRectangleRec(new Rectangle(mx - 1.8f, cy - side * 0.5f, side, side), HC(60, 190, 255, 85 * a));
+            Raylib.DrawRectangleRec(new Rectangle(mx + 1.8f, cy - side * 0.5f, side, side), HC(255, 25, 45, 110 * a));
+            Raylib.DrawRectangleRec(new Rectangle(mx, cy - side * 0.5f, side, side), markerCol);
         }
 
-        Color c = LerpCol(HC(222, 228, 240, 212 * alpha), HC(255, 255, 255, 255 * alpha), ease);
-        DrawVhsText(homeMenuFont, label, x + shift, y, size, 0.6f, c, 1.5f, glitch, seed);
+        if (panic > 0.01f)
+        {
+            float pulse = 0.80f + 0.20f * MathF.Sin(time * 61f) * MathF.Cos(time * 23f);
+            Color baseCol = LerpCol(HC(222, 228, 240, 212 * alpha), HC(255, 255, 255, 255 * alpha), ease);
+            Color bloodCol = HC(255, 20, 34, 255f * alpha * pulse);
+            Color c = LerpCol(baseCol, bloodCol, panic);
+
+            float ghostX = (((HomeHash(animSeed, 73) % 100) / 50f) - 1f) * 4.5f * panic;
+            float ghostY = (((HomeHash(animSeed, 89) % 100) / 50f) - 1f) * 2.5f * panic;
+            Raylib.DrawTextEx(homeMenuFont, label, new Vector2(drawX + ghostX, drawY + ghostY), size, 0.6f,
+                HC(195, 10, 22, 115f * panic * alpha));
+
+            Vector2 m = Raylib.MeasureTextEx(homeMenuFont, label, size, 0.6f);
+            const int bands = 5;
+            float bandH = (m.Y + 6f) / bands;
+            float effectiveGlitch = MathF.Max(glitch, panic * 0.9f);
+
+            for (int b = 0; b < bands; b++)
+            {
+                int hsh = HomeHash(animSeed, b + 17);
+                float sliceOff = ((hsh % 100) / 50f - 1f) * 5.2f * effectiveGlitch;
+
+                Raylib.BeginScissorMode((int)(drawX - 24f), (int)(drawY - 3f + b * bandH), (int)(m.X + 48f), (int)bandH + 1);
+                DrawVhsTextCore(homeMenuFont, label, drawX + sliceOff, drawY, size, 0.6f, c, 2.2f + effectiveGlitch * 2.0f);
+                Raylib.EndScissorMode();
+            }
+        }
+        else
+        {
+            Color c = LerpCol(HC(222, 228, 240, 212 * alpha), HC(255, 255, 255, 255 * alpha), ease);
+            DrawVhsText(homeMenuFont, label, drawX, drawY, size, 0.6f, c, 1.5f, glitch, seed);
+        }
     }
 
     static void DrawHomeVolumeSlider(string label, float value, float x, float y, float barW, bool selected, float alpha)
@@ -523,7 +708,6 @@ partial class Program
 
         float trackY = (time * 38f) % (H + 160f) - 80f;
         DrawHomeStrip(tex, (int)Math.Clamp(trackY, 0f, H - 1f), 24, MathF.Sin(time * 7.3f) * 5f, HC(255, 255, 255, 235 * (1f - blurAmount * 0.6f)));
-
         DrawHomeStrip(tex, H - 14, 14, MathF.Sin(time * 2.3f) * 9f + homeRng.Next(-3, 4), HC(205, 205, 215, 255 * (1f - blurAmount * 0.6f)));
 
         if (homeGlitchTimer > 0f && blurAmount < 0.25f)
@@ -762,7 +946,6 @@ partial class Program
             Rlgl.DisableBackfaceCulling();
         }
 
-        // Lượt 1: Vẽ toàn bộ chi tiết ĐỤC — luôn ép Alpha = 255 để không bị lây độ trong suốt từ kính
         for (int i = 0; i < homeBusModel.MeshCount; i++)
         {
             if (i < homeBusGlassMeshes.Length && homeBusGlassMeshes[i]) continue;
@@ -774,11 +957,9 @@ partial class Program
                 new Color(origCol.R, origCol.G, origCol.B, (byte)255);
 
             Raylib.DrawMesh(homeBusModel.Meshes[i], homeBusModel.Materials[matIdx], homeBusModel.Transform);
-
             homeBusModel.Materials[matIdx].Maps[(int)MaterialMapIndex.Albedo].Color = origCol;
         }
 
-        // Lượt 2: Vẽ riêng các tấm KÍNH và hoàn trả màu Material gốc ngay lập tức
         Rlgl.DisableDepthMask();
         Rlgl.DisableBackfaceCulling();
         Color glassTint = insideView ? new Color(170, 205, 230, 24) : new Color(95, 130, 160, 115);
@@ -792,8 +973,6 @@ partial class Program
 
             homeBusModel.Materials[matIdx].Maps[(int)MaterialMapIndex.Albedo].Color = glassTint;
             Raylib.DrawMesh(homeBusModel.Meshes[i], homeBusModel.Materials[matIdx], homeBusModel.Transform);
-
-            // Khôi phục màu gốc để không làm trong suốt các mesh khác dùng chung Material
             homeBusModel.Materials[matIdx].Maps[(int)MaterialMapIndex.Albedo].Color = origCol;
         }
 
@@ -910,7 +1089,7 @@ partial class Program
         float time = (float)Raylib.GetTime();
         int W = ScreenWidth, H = ScreenHeight;
 
-        homeIntro = MathF.Min(1f, homeIntro + clampedDt * 0.9f);
+        homeIntro = MathF.Min(1f, homeIntro + clampedDt * 0.55f);
         float uiIntro = SmoothStep01((homeIntro - 0.15f) / 0.85f);
 
         homeOrbitAngle += clampedDt * 0.20f;
@@ -1327,6 +1506,9 @@ partial class Program
             menuPressAnim[i] += (0f - menuPressAnim[i]) * pressRate;
         }
 
+        // Kích hoạt làm nhòe & méo băng từ âm nhạc khi trỏ vào nút Thoát / Exit
+        UpdateHomeBgmPanicEffect(time);
+
         bool previewCh2 = (homeSubMenu == 1 && homeSelection == 1);
         if (previewCh2 != homeWasPreviewingCh2)
         {
@@ -1419,32 +1601,34 @@ partial class Program
         float homeUiAlpha = uiIntro * (1f - blurEase);
         if (homeUiAlpha > 0.01f)
         {
-            float flick = 0.94f + 0.06f * MathF.Sin(time * 31f);
+            float flick = 0.90f + 0.10f * MathF.Sin(time * 31f) * MathF.Cos(time * 13f);
             Color white = HC(255, 255, 255, 245 * homeUiAlpha);
-            Color titleCol = HC(255, 35, 45, 255 * homeUiAlpha * flick);
-            Color titleGlowCol = HC(255, 35, 45, 34 * homeUiAlpha);
-            Color yellow = HC(255, 238, 64, 255 * homeUiAlpha);
+            Color titleFaceCol = HC(232, 24, 38, 255f * flick);
+            Color titleDeepCol = HC(95, 8, 16, 255);
+            Color yellowFaceCol = HC(255, 232, 58, 255);
+            Color yellowDeepCol = HC(92, 68, 8, 255);
 
             DrawVhsText(homeHeadingFont, HT("AN EPISODIC HORROR", "KINH DỊ NHIỀU CHƯƠNG"),
-                titleX + 2f, titleY - 15f, 17f, 1.2f, white, 1.4f);
+                titleX + 2f, titleY - 18f, 17f, 1.4f, white, 1.4f);
 
-            for (int k = 0; k < 4; k++)
-            {
-                float gx = (k == 0 ? -3.5f : (k == 1 ? 3.5f : 0f));
-                float gy = (k == 2 ? -3.5f : (k == 3 ? 3.5f : 0f));
-                Raylib.DrawTextEx(homeTitleFont, mainTitle, new Vector2(titleX + gx, titleY + gy), titleSize, titleSpacing,
-                    titleGlowCol);
-            }
-            DrawVhsText(homeTitleFont, mainTitle, titleX, titleY, titleSize, titleSpacing, titleCol, 2.6f, HomeGlitchFor(0), gseed);
+            DrawHorrorBlockTitle(
+                homeTitleFont, mainTitle, titleX, titleY, titleSize, titleSpacing,
+                titleFaceCol, titleDeepCol, homeUiAlpha, time,
+                HomeGlitchFor(0), gseed, depthLayers: 4, withDrips: true
+            );
 
             string subTitle = previewCh2
                 ? HT("THE LAST BUS", "CHUYẾN XE CUỐI")
                 : HT("NIGHT SHIFT", "CA TRỰC ĐÊM");
             float subSize = titleSize * 0.40f;
-            const float subSpacing = 1.0f;
+            const float subSpacing = 1.1f;
             float subW = Raylib.MeasureTextEx(homeHeadingFont, subTitle, subSize, subSpacing).X;
-            DrawVhsText(homeHeadingFont, subTitle, titleRight - subW, titleY + titleSize + 1f, subSize, subSpacing,
-                yellow, 2.0f, HomeGlitchFor(1), gseed + 5);
+
+            DrawHorrorBlockTitle(
+                homeHeadingFont, subTitle, titleRight - subW, titleY + titleSize + 5f, subSize, subSpacing,
+                yellowFaceCol, yellowDeepCol, homeUiAlpha, time,
+                HomeGlitchFor(1), gseed + 5, depthLayers: 2, withDrips: false
+            );
 
             DrawVhsText(homeBodyFont, HomeVersion, titleX + 2f, H * 0.775f, 17f, 0.8f, HC(235, 238, 245, 215 * homeUiAlpha), 1.2f);
 
@@ -1474,8 +1658,19 @@ partial class Program
             {
                 for (int i = 0; i < mainItems.Length; i++)
                 {
-                    DrawHomeMenuItem(mainItems[i], menuTextX + panelSlide, menuY0 + i * menuStep, menuSize,
-                        SmoothStep01(menuHoverAnim[i]), menuPressAnim[i], panelAlpha, HomeGlitchFor(2 + i), gseed + i * 7);
+                    DrawHomeMenuItem(
+                        mainItems[i],
+                        menuTextX + panelSlide,
+                        menuY0 + i * menuStep,
+                        menuSize,
+                        SmoothStep01(menuHoverAnim[i]),
+                        menuPressAnim[i],
+                        panelAlpha,
+                        HomeGlitchFor(2 + i),
+                        gseed + i * 7,
+                        isExitPanic: i == 3,
+                        time: time
+                    );
                 }
             }
             else if (homeSubMenu == 1)
@@ -1551,6 +1746,7 @@ partial class Program
         activeChapter = 1;
         if (homeBgmLoaded && Raylib.IsMusicStreamPlaying(homeBgm))
         {
+            Raylib.SetMusicPitch(homeBgm, 1.0f);
             Raylib.StopMusicStream(homeBgm);
         }
         gameScene = -1;
@@ -1588,6 +1784,7 @@ partial class Program
         if (homeBgmLoaded)
         {
             Raylib.PlayMusicStream(homeBgm);
+            Raylib.SetMusicPitch(homeBgm, 1.0f);
             ApplyAudioVolumes();
         }
         Raylib.EnableCursor();
