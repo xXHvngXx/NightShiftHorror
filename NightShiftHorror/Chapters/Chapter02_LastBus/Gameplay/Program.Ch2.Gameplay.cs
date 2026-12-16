@@ -64,13 +64,14 @@ partial class Program
         ch2JumpscareTimer = 0f;
         ch2EndingFade = 0f;
 
+        ResetCh2PhoneState();
         ForceCloseCh2Dialogue();
 
         isPaused = false;
         gameScene = 0;
         Raylib.DisableCursor();
         Raylib.GetMouseDelta();
-        StartChapter2IntroSequence();
+        StartCh2PrologueScene();
     }
 
     static void TransitionCh2Act(Ch2Act nextAct)
@@ -98,8 +99,15 @@ partial class Program
 
     static void UpdateAndDrawChapter2(float dt)
     {
+        if (ch2PrologueActive)
+        {
+            UpdateAndDrawCh2PrologueScene(dt);
+            return;
+        }
+
         if (ch2Ending != Ch2Ending.None)
         {
+            ForceCloseCh2Phone();
             StopCh2HorrorBgm();
             UpdateAndDrawCh2EndingScreen(dt);
             return;
@@ -107,6 +115,7 @@ partial class Program
 
         if (ch2JumpscareActive)
         {
+            ForceCloseCh2Phone();
             StopCh2HorrorBgm();
             UpdateAndDrawCh2Jumpscare(dt);
             return;
@@ -132,8 +141,8 @@ partial class Program
             ch2ThoughtTimer = MathF.Max(0f, ch2ThoughtTimer - dt);
         }
 
-        // Bấm [T] hoặc [ESC] để mở/đóng vé xe (Boarding/CitySuburbs) hoặc đóng mẩu báo
-        if (!isTalking && Raylib.IsKeyPressed(KeyboardKey.T))
+        // Bấm [T] hoặc [ESC] để mở/đóng vé xe (Boarding/CitySuburbs) hoặc đóng mẩu báo (khi không mở điện thoại)
+        if (!isTalking && !ch2PhoneOpen && Raylib.IsKeyPressed(KeyboardKey.T))
         {
             if (ch2InspectingNewspaper)
             {
@@ -160,6 +169,7 @@ partial class Program
         UpdateCh2NarrativeBeats();
         if (isTalking)
         {
+            ForceCloseCh2Phone();
             HandleCh2DialogueUpdate(dt);
         }
 
@@ -168,6 +178,7 @@ partial class Program
         if (!uiBlocking && ch2CurrentAct == Ch2Act.CitySuburbs)
         {
             UpdateCh2DrowsySleep(dt);
+            if (ch2IsDrowsySleeping) ForceCloseCh2Phone();
         }
         else
         {
@@ -199,7 +210,7 @@ partial class Program
         }
         else if (ch2CurrentAct == Ch2Act.RaincoatGuest && ch2ActTimer >= 16.5f)
         {
-            // Chuyển sang Act Điều tra: Tú đứng dậy lên đầu xe hỏi bác Ba
+            ForceCloseCh2Phone();
             if (isTalking) ForceCloseCh2Dialogue();
             TransitionCh2Act(Ch2Act.Investigation);
             ch2StopIndex = 5; // 23:48: Đường Ven Kênh - Km 09
@@ -212,7 +223,6 @@ partial class Program
             );
         }
 
-        // Xử lý di chuyển dọc lối đi trong Act Điều tra
         if (ch2CurrentAct == Ch2Act.Investigation)
         {
             UpdateCh2InvestigationAct(dt, uiBlocking);
@@ -222,8 +232,8 @@ partial class Program
             ch2PlayerStandBlend += (0f - ch2PlayerStandBlend) * (1f - MathF.Exp(-6.0f * dt));
         }
 
-        // POV Vịn lưng ghế nghiêng người nhìn xiên ra sau (chỉ kích hoạt khi đã ngồi ghế)
-        bool canPeek = !uiBlocking && !ch2IsDrowsySleeping && ch2CurrentAct != Ch2Act.Investigation;
+        // POV Vịn lưng ghế nghiêng người nhìn xiên ra sau (khóa khi đang mở điện thoại)
+        bool canPeek = !uiBlocking && !ch2PhoneOpen && !ch2IsDrowsySleeping && ch2CurrentAct != Ch2Act.Investigation;
         bool wantsLookBack = canPeek && Raylib.IsMouseButtonDown(MouseButton.Right);
         ch2IsLookingBack = wantsLookBack && !ch2IsExhausted;
 
@@ -232,7 +242,7 @@ partial class Program
         ch2PeekAmount += (targetPeek - ch2PeekAmount) * (1f - MathF.Exp(-peekSpeed * dt));
 
         Vector2 md = Raylib.GetMouseDelta();
-        if (!uiBlocking && !ch2IsDrowsySleeping)
+        if (!uiBlocking && !ch2PhoneOpen && !ch2IsDrowsySleeping)
         {
             if (ch2CurrentAct == Ch2Act.Investigation)
             {
@@ -249,10 +259,15 @@ partial class Program
             }
             ch2LookPitch = Math.Clamp(ch2LookPitch - md.Y * 0.0020f, -0.55f, 0.55f);
         }
+        else if (ch2PhoneOpen)
+        {
+            ch2LookYaw += (0f - ch2LookYaw) * (1f - MathF.Exp(-6.0f * dt));
+            ch2LookPitch += (-0.08f - ch2LookPitch) * (1f - MathF.Exp(-6.0f * dt));
+        }
 
-        // Kích hoạt ảo giác kéo dãn hành lang ghế khi Tú nghiêng người nhìn ra sau ở mốc 00:00
         if (ch2CurrentAct == Ch2Act.IllusionShift && (ch2PeekAmount > 0.65f || ch2ActTimer >= 9.0f))
         {
+            ForceCloseCh2Phone();
             if (isTalking) ForceCloseCh2Dialogue();
             TransitionCh2Act(Ch2Act.SurvivalTiming);
             ch2SurvivalWave = 1;
@@ -261,8 +276,8 @@ partial class Program
             ch2BusSpeed = 19.5f;
         }
 
-        // Bấm Space (khi không mở UI) để giật chuông xin xuống giữa đường vắng -> Bad Ending 2
-        if (!uiBlocking
+        // Bấm Space (khi không mở UI và không mở điện thoại) để giật chuông xin xuống giữa đường vắng -> Bad Ending 2
+        if (!uiBlocking && !ch2PhoneOpen
             && (ch2CurrentAct == Ch2Act.RaincoatGuest || ch2CurrentAct == Ch2Act.Investigation
                 || ch2CurrentAct == Ch2Act.IllusionShift || ch2CurrentAct == Ch2Act.SurvivalTiming)
             && Raylib.IsKeyPressed(KeyboardKey.Space))
@@ -275,7 +290,6 @@ partial class Program
         UpdateCh2SurvivalMechanic(dt);
         if (ch2JumpscareActive) return;
 
-        // Cập nhật nhạc nền kinh dị trong khúc ảo giác & sinh tồn cầm chân ma
         if (ch2CurrentAct == Ch2Act.IllusionShift || ch2CurrentAct == Ch2Act.SurvivalTiming)
         {
             float threatNorm = ch2CurrentAct == Ch2Act.IllusionShift
@@ -291,18 +305,15 @@ partial class Program
             );
         }
 
-        // Hiệu ứng co dãn chiều sâu khoang xe buýt
         float targetIllusion = ch2CurrentAct == Ch2Act.SurvivalTiming ? 1f : 0f;
         ch2IllusionBlend += (targetIllusion - ch2IllusionBlend) * (1f - MathF.Exp(-3.2f * dt));
         ch2CurrentBusRearZ = Ch2NormalBusRearZ + (Ch2IllusionBusRearZ - Ch2NormalBusRearZ) * ch2IllusionBlend;
 
-        // Rung xóc theo tốc độ xe
         float speedFactor = Math.Clamp(ch2BusSpeed / 14.5f, 0.15f, 1.4f);
         float shakeAmp = (ch2CurrentAct == Ch2Act.SurvivalTiming ? 0.015f : 0.008f) * speedFactor;
         float bumpY = MathF.Sin(ch2VisualTime * 18f) * shakeAmp + MathF.Sin(ch2VisualTime * 7.5f) * (shakeAmp * 1.3f);
         float bumpX = MathF.Cos(ch2VisualTime * 6.2f) * (shakeAmp * 0.7f);
 
-        // Tính vị trí camera (nội suy mượt giữa ghế ngồi X=0.68 và đứng lối đi X=0.0)
         bool usingGlbBus = homeBusModelLoaded;
         float eyeFloorOffset = usingGlbBus ? Props.Ch2GlbCabinFloorY : 0f;
         float seatEyeHeight = usingGlbBus ? 1.08f : 1.22f;
@@ -389,6 +400,14 @@ partial class Program
         if (ch2InspectingTicket) DrawCh2TicketOverlay();
         if (ch2InspectingNewspaper) DrawCh2NewspaperOverlay();
 
+        // Hệ thống điện thoại: nhận thông báo tin nhắn có tiếng kêu & chọn tin nhắn trả lời Mẹ ngay bên trong điện thoại
+        bool canUsePhone = !uiBlocking
+            && !ch2IsDrowsySleeping
+            && !ch2FakeCallActive
+            && ch2CurrentAct != Ch2Act.Investigation
+            && ch2CurrentAct != Ch2Act.FinalArrival;
+        UpdateAndDrawCh2PhoneSystem(dt, allowToggle: canUsePhone);
+
         if (isTalking)
         {
             DrawDialogueBox();
@@ -398,7 +417,6 @@ partial class Program
         Raylib.EndDrawing();
     }
 
-    // === ACT ĐIỀU TRA: HỎI BÁC BA & SOI MẨU BÁO 2018 ===
     static void UpdateCh2InvestigationAct(float dt, bool uiBlocking)
     {
         ch2PlayerStandBlend += (1f - ch2PlayerStandBlend) * (1f - MathF.Exp(-5.5f * dt));
@@ -414,7 +432,6 @@ partial class Program
             ch2PlayerAisleZ = Math.Clamp(ch2PlayerAisleZ + moveDir * 1.85f * dt, -3.95f, 2.35f);
         }
 
-        // Bước 0: Đứng gần cabin tài xế (Z >= 1.85f) và bấm [E]/[F] hỏi bác Ba
         if (ch2InvestigationStep == 0 && ch2PlayerAisleZ >= 1.85f
             && (Raylib.IsKeyPressed(KeyboardKey.E) || Raylib.IsKeyPressed(KeyboardKey.F)))
         {
@@ -427,7 +444,6 @@ partial class Program
                 mode: "ch2_inv_ask_driver"
             );
         }
-        // Bước 1: Đi ngược xuống băng ghế cuối (Z <= -3.55f) và bấm [E]/[F] nhặt mẩu báo 2018
         else if (ch2InvestigationStep == 1 && ch2PlayerAisleZ <= -3.55f
             && (Raylib.IsKeyPressed(KeyboardKey.E) || Raylib.IsKeyPressed(KeyboardKey.F)))
         {
@@ -506,7 +522,6 @@ partial class Program
 
     static void UpdateCh2DrowsySleep(float dt)
     {
-        // Diễn ra từ 10.0s đến 20.5s trong Act CitySuburbs
         const float sleepStart = 10.0f;
         const float deepSleepStart = 14.8f;
         const float wakeStart = 17.8f;
@@ -708,30 +723,36 @@ partial class Program
                 string speaker = HT(beat.SpeakerEn, beat.SpeakerVi);
                 string line = HT(beat.LineEn, beat.LineVi);
 
+                // Thanh thông báo có tiếng kêu được đưa thẳng vào trong màn hình điện thoại (không hiện banner đầu FOV)
                 if (beat.IsBanner)
                 {
-                    ShowTopNotificationBanner(
-                        "Tin nhắn",
-                        HT("Mom", "Mẹ"),
-                        line,
-                        new Color(34, 150, 84, 255),
-                        5.2f
+                    ReceiveCh2PhoneMomMessage(
+                        textEn: beat.LineEn,
+                        textVi: beat.LineVi,
+                        requiresReplyChoice: false
                     );
                     continue;
                 }
 
-                // Cho phép Tú chọn tin nhắn trả lời Mẹ ở beat thứ 2 của Boarding
+                // Tin nhắn hỏi thăm của Mẹ -> gửi vào app Tin nhắn để Tú mở điện thoại [TAB] chọn dòng trả lời trực tiếp
                 if (beat.Act == Ch2Act.Boarding && MathF.Abs(beat.ActTime - 16.5f) < 0.2f && !ch2MomReplyDone)
                 {
-                    string[] options =
-                    [
-                        HT("Reply Mom: \"I'm almost at Binh Trieu Bridge, Mom.\"", "Nhắn Mẹ: \"Con sắp qua Cầu Bình Triệu rồi mẹ ơi.\""),
-                        HT("Reply Mom: \"Heavy rain tonight, don't wait up by the gate.\"", "Nhắn Mẹ: \"Trời mưa lớn lắm, mẹ đừng đứng chờ cửa nha.\"")
-                    ];
-                    StartDialogue(speaker, line, stage: 1, options: options, talkingToNpc: false, mode: "ch2_mom_reply");
+                    ReceiveCh2PhoneMomMessage(
+                        textEn: "Where is the bus now? Should Mom unlock the gate for you?",
+                        textVi: "Xe chạy tới đâu rồi con? Để mẹ mở sẵn cửa cổng cho con nha?",
+                        requiresReplyChoice: true
+                    );
+                    TriggerCh2InnerThought(
+                        HT("Phone buzzed in your pocket—press [TAB] to open Messages and reply to Mom.",
+                           "Điện thoại rung tin nhắn Mẹ—bấm [TAB] mở máy vào Tin nhắn để trả lời Mẹ."),
+                        4.5f
+                    );
+                    continue;
                 }
-                else if (beat.Act == Ch2Act.CitySuburbs && !ch2DriverChoiceDone)
+
+                if (beat.Act == Ch2Act.CitySuburbs && !ch2DriverChoiceDone)
                 {
+                    ForceCloseCh2Phone();
                     string[] options =
                     [
                         HT("\"I stayed late at campus finishing a project, sir.\"", "\"Dạ nay cháu ở lại trường làm đồ án nên về trễ bác.\""),
@@ -741,6 +762,7 @@ partial class Program
                 }
                 else
                 {
+                    ForceCloseCh2Phone();
                     StartDialogue(speaker, line, stage: 2, talkingToNpc: false);
                 }
                 break;
@@ -820,7 +842,7 @@ partial class Program
         {
             ForceCloseCh2Dialogue();
             ch2InvestigationStep = 1;
-            ch2RaincoatBoarded = false; // Thực thể biến mất khỏi băng ghế cuối sau cú chớp đèn
+            ch2RaincoatBoarded = false;
             ch2LightsFlickerOff = true;
             ch2FlickerDuration = 0.42f;
             TriggerCh2InnerThought(
@@ -840,7 +862,7 @@ partial class Program
             ch2PlayerStandBlend = 0f;
             ch2RaincoatBoarded = true;
             TransitionCh2Act(Ch2Act.IllusionShift);
-            ch2StopIndex = 6; // 00:00: Trạm Không Tên // KM 09
+            ch2StopIndex = 6;
             ch2LightsFlickerOff = true;
             ch2FlickerDuration = 0.55f;
             StartCh2HorrorBgm();
@@ -859,21 +881,6 @@ partial class Program
 
     static void ResolveCh2DialogueChoice()
     {
-        if (subChoiceMode == "ch2_mom_reply")
-        {
-            ch2MomReplyDone = true;
-            ch2MomReplyVariant = selectedOption;
-            subChoiceMode = "";
-            TriggerCh2InnerThought(
-                HT("Message sent. Press [T] anytime to check your bus ticket.",
-                   "Đã gửi tin nhắn cho Mẹ. Bấm [T] bất cứ lúc nào để xem vé xe."),
-                3.6f
-            );
-            ForceCloseCh2Dialogue();
-            Raylib.GetMouseDelta();
-            return;
-        }
-
         if (subChoiceMode == "ch2_driver_chat")
         {
             ch2DriverChoiceDone = true;
@@ -948,7 +955,6 @@ partial class Program
             return;
         }
 
-        // Khoảng nghỉ 4.5s giữa Đợt 1 và Đợt 2
         if (ch2WaveRestTimer > 0f)
         {
             ch2WaveRestTimer -= dt;
@@ -969,9 +975,9 @@ partial class Program
 
         ch2SurvivalTimer += dt;
 
-        // Xử lý cuộc gọi giả giọng Mẹ ở Đợt 2 (tại mốc 11s của Đợt 2)
         if (ch2SurvivalWave == 2 && !ch2FakeCallTriggered && ch2SurvivalTimer >= 11.0f)
         {
+            ForceCloseCh2Phone();
             ch2FakeCallTriggered = true;
             ch2FakeCallActive = true;
             ch2FakeCallTimer = 0f;
@@ -982,7 +988,6 @@ partial class Program
         if (ch2FakeCallActive)
         {
             ch2FakeCallTimer += dt;
-            // Bấm [X] dập máy -> an toàn & ghi nhận manh mối
             if (Raylib.IsKeyPressed(KeyboardKey.X))
             {
                 ch2FakeCallActive = false;
@@ -993,7 +998,6 @@ partial class Program
                     3.8f
                 );
             }
-            // Bấm [C] nghe máy hoặc để reo quá 5.5s -> tụt mạnh nhịp thở & thực thể lao tới
             else if (Raylib.IsKeyPressed(KeyboardKey.C) || ch2FakeCallTimer >= 5.5f)
             {
                 ch2FakeCallActive = false;
@@ -1008,7 +1012,6 @@ partial class Program
             }
         }
 
-        // Nhịp thở
         if (ch2IsLookingBack)
         {
             float effectiveDrain = ch2LightsFlickerOff ? 1.5f : Ch2BreathDrainRate;
@@ -1028,7 +1031,6 @@ partial class Program
             }
         }
 
-        // Khóa chân thực thể khi đã nghiêng người nhìn thấy nó VÀ đèn đang sáng
         bool entityFrozen = ch2PeekAmount > 0.65f && !ch2LightsFlickerOff;
         if (!entityFrozen)
         {
@@ -1038,14 +1040,12 @@ partial class Program
             ch2EntityZ += 1.08f * urgency * dt;
         }
 
-        // Chạm ngưỡng bắt -> Kích hoạt Jumpscare cận cảnh 1.8s
         if (ch2EntityZ >= -3.65f)
         {
             StartCh2Jumpscare();
             return;
         }
 
-        // Hoàn thành Đợt 1 -> Vào khoảng nghỉ 4.5s
         if (ch2SurvivalWave == 1 && ch2SurvivalTimer >= Ch2Wave1Duration)
         {
             ch2WaveRestTimer = Ch2WaveRestDuration;
@@ -1058,9 +1058,9 @@ partial class Program
                 3.8f
             );
         }
-        // Hoàn thành Đợt 2 -> Về tới Bến Xe Ngoại Ô
         else if (ch2SurvivalWave == 2 && ch2SurvivalTimer >= Ch2Wave2Duration)
         {
+            ForceCloseCh2Phone();
             StopCh2HorrorBgm();
             TransitionCh2Act(Ch2Act.FinalArrival);
             ch2StopIndex = 7;
@@ -1078,9 +1078,9 @@ partial class Program
         }
     }
 
-    // === JUMPSCARE CẬN CẢNH 1.8S (TẬN DỤNG JumpscareSystem.cs) ===
     static void StartCh2Jumpscare()
     {
+        ForceCloseCh2Phone();
         StopCh2HorrorBgm();
         EnsureJumpscareTarget();
         ch2JumpscareActive = true;
@@ -1095,7 +1095,6 @@ partial class Program
         float t = ch2JumpscareTimer;
         float tNorm = Math.Clamp(t / Ch2JumpscareDuration, 0f, 1f);
 
-        // 0.3s: Bùng sáng & phát âm thanh thét từ JumpscareSystem.cs
         if (t >= 0.30f && !jumpscareAudioTriggered)
         {
             jumpscareAudioTriggered = true;
@@ -1112,7 +1111,6 @@ partial class Program
         float baseEyeY = (usingGlbBus ? 1.08f : 1.22f) + floorY;
         float seatZ = usingGlbBus ? -2.85f : -3.15f;
 
-        // 0.1s - 0.3s: Cưỡng bức giật camera xoay thẳng ra sau và zoom cận cảnh
         float snapP = JsSm((t - 0.10f) / 0.20f);
         float shakeAmp = t >= 0.35f && t < 1.25f ? 0.032f * MathF.Exp(-(t - 0.35f) * 2.4f) : 0.004f;
         Vector3 shake = new(
@@ -1122,7 +1120,7 @@ partial class Program
         );
 
         Vector3 camPos = new(0.16f + shake.X, baseEyeY + 0.05f + shake.Y, seatZ + shake.Z);
-        float ghostZ = seatZ - (0.72f - 0.24f * lunge); // Áp sát cách mặt ~0.48m
+        float ghostZ = seatZ - (0.72f - 0.24f * lunge);
         const float entityScale = 0.74f;
 
         Vector3 ghostWorldPos = new(0.16f, floorY + 0.01f, ghostZ);
@@ -1158,7 +1156,7 @@ partial class Program
             {
                 Rlgl.PushMatrix();
                 Rlgl.Translatef(ghostWorldPos.X, ghostWorldPos.Y, ghostWorldPos.Z);
-                Rlgl.Rotatef(t < 0.55f ? 38f : 12f, 0f, 0f, 1f); // Đầu nghiêng gập sang bên
+                Rlgl.Rotatef(t < 0.55f ? 38f : 12f, 0f, 0f, 1f);
                 Rlgl.Scalef(entityScale, entityScale, entityScale);
                 GhostModel.Draw(
                     pos: Vector3.Zero,
@@ -1188,7 +1186,6 @@ partial class Program
         jsFlash = (t >= 0.30f && t < 0.42f) ? 0.85f : 0f;
         DrawJumpscareScreenEffects(tNorm, ch2VisualTime + t, isActing: true);
 
-        // 1.2s - 1.8s: Tắt lịm màn hình trước khi hiện Ending 1
         if (t >= 1.20f)
         {
             float blackP = Math.Clamp((t - 1.20f) / 0.55f, 0f, 1f);
@@ -1216,7 +1213,6 @@ partial class Program
         Raylib.DrawTextEx(viFont, $"{stop.TimeText}  •  {stopTitle}", new Vector2(38, 30), 20f, 1f, ledCol);
         Raylib.DrawTextEx(viFont, GetCh2Objective(), new Vector2(38, 56), 18f, 1f, new Color(205, 212, 224, 220));
 
-        // Hiển thị thông báo cuộc gọi giả giọng Mẹ ở Đợt 2
         if (ch2FakeCallActive)
         {
             int cw = 360, ch = 112;

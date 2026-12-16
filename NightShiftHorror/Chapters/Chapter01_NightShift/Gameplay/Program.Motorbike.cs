@@ -148,7 +148,7 @@ partial class Program
         EnsureMirrorTextures();
         InitBikePlaylist();
 
-        bikePos = new Vector3(2.2f, 0f, 8f);
+        bikePos = new Vector3(-2.2f, 0f, 8f);
         bikeYaw = 0f;
         bikeSpeed = 0f;
         bikeLean = 0f;
