@@ -159,6 +159,11 @@ partial class Program
                 continue;
             }
 
+            if (UpdateAndDrawHealthWarning(dt))
+            {
+                continue;
+            }
+
             if (gameScene == -3)
             {
                 if (UpdateAndDrawBootLoadingScreen(dt)) break;
